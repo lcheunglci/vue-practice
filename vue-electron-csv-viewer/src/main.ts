@@ -17,4 +17,23 @@ const vuetify = createVuetify({
 const app = createApp(App)
 app.use(vuetify)
 app.use(router)
+
+app.config.errorHandler = (err, _instance, info) => {
+  try {
+    window.reportApi?.logError?.('error', String(err), { source: 'vue', info })
+  } catch {
+    // never let logging take the renderer down
+  }
+}
+
+app.config.warnHandler = (warning, _instance, info) => {
+  try {
+    if (String(warning) !== '') {
+      window.reportApi?.logError?.('warn', String(warning), { source: 'vue', info })
+    }
+  } catch {
+    // never let logging take the renderer down
+  }
+}
+
 app.mount('#app')

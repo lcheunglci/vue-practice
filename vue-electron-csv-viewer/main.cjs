@@ -9,8 +9,8 @@ const {
   insertReport,
   renameReport,
   updateRow,
-  deleteReport,
   deleteRow,
+  deleteReport,
   clearAllReports,
   exportRowsToJson,
   exportRowsToSpreadsheet
@@ -36,7 +36,12 @@ function logToRenderer(message, level = 'error', context = {}) {
     context
   };
   const line = JSON.stringify(entry) + '\n';
-  fs.appendFileSync(LOG_FILE, line, { encoding: 'utf8' });
+  try {
+    fs.appendFileSync(LOG_FILE, line, { encoding: 'utf8' });
+  } catch (err) {
+    // Logging must never take the app down; surface to console only.
+    console.error('[report-csv-viewer] failed to write renderer log:', err);
+  }
 }
 
 function createWindow() {
@@ -107,9 +112,9 @@ function registerIpc() {
     updateRow(db, id, values)
   );
 
-  ipcMain.handle('report:delete', (_event, id) => deleteReport(db, id));
-
   ipcMain.handle('report:delete-row', (_event, id) => deleteRow(db, id));
+
+  ipcMain.handle('report:delete', (_event, id) => deleteReport(db, id));
 
   ipcMain.handle('report:clear', () => clearAllReports(db));
 
@@ -138,25 +143,34 @@ function registerIpc() {
 }
 
 app.whenReady().then(() => {
-  app.commandLine.appendSwitch('disable-gpu-disk-cache');
-  app.commandLine.appendSwitch('disable-http-cache');
+  try {
+    app.commandLine.appendSwitch('disable-gpu-disk-cache');
+    app.commandLine.appendSwitch('disable-http-cache');
 
-  const dbPath = path.join(app.getPath('userData'), 'reports.db');
-  db = openDb(dbPath);
-  registerIpc();
+    const dbPath = path.join(app.getPath('userData'), 'reports.db');
+    db = openDb(dbPath);
+    registerIpc();
 
-  Menu.setApplicationMenu(buildApplicationMenu());
-  createWindow();
+    Menu.setApplicationMenu(buildApplicationMenu());
+    createWindow();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
-  });
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  } catch (err) {
+    console.error('[report-csv-viewer] app initialization failed:', err);
+  }
 });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+// Unhandled rejections - log them but don't let them crash the app
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[report-csv-viewer] unhandled rejection:', reason, promise);
 });
