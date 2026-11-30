@@ -22,7 +22,7 @@ async function loadRecipe() {
       tagMap.set(tag.id, tag.name);
     }
     const displayTags = [...recipeData.tags].map((tid: number) => tagMap.get(tid)).filter((name): name is string => name !== undefined);
-    recipe._displayTags = displayTags;
+    recipe.value._displayTags = displayTags;
 
     loading.value = false;
   } catch (e) {

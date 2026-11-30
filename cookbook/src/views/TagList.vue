@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue';
 import { api } from '../composables/api';
 import { useToast } from '../composables/useToast';
 
-const tags = ref<{ id: number; name: string }[]>([]);
+const tags = ref<{ id: number; name: string; recipeCount?: number }[]>([]);
 const loading = ref(false);
 
 const { showToast } = useToast();
@@ -55,7 +55,15 @@ onMounted(loadTags);
       </v-col>
       <v-col v-for="tag in tags" :key="tag.id" cols="12" md="6" lg="4">
         <v-card class="d-flex justify-space-between align-center p-4" style="padding-left: 12px;">
-          <span style="flex-grow: 1;">{{ tag.name }}</span>
+          <span style="flex-grow: 1;">
+            {{ tag.name }}
+            <v-chip v-if="tag.recipeCount != null && tag.recipeCount > 0" size="small" class="ml-2" variant="tonal" color="primary">
+              {{ tag.recipeCount }} {{ tag.recipeCount === 1 ? 'recipe' : 'recipes' }}
+            </v-chip>
+            <v-chip v-else-if="tag.recipeCount != null" size="small" class="ml-2" variant="tonal" color="grey">
+              0 recipes
+            </v-chip>
+          </span>
           <div class="d-flex align-center gap-2">
             <v-btn color="primary" variant="outlined" size="small" @click="editTag(tag)">
               <v-icon>mdi-pencil</v-icon>

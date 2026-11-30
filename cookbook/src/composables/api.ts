@@ -22,11 +22,14 @@ export interface Recipe {
   cookTime: number | null;
   servings: number | null;
   createdAt: number;
+  tags: number[];
+  _displayTags?: string[];
 }
 
 export interface Tag {
   id: number;
   name: string;
+  recipeCount?: number;
 }
 
 export interface RecipePayload {
@@ -37,6 +40,7 @@ export interface RecipePayload {
   prepTime: number | null;
   cookTime: number | null;
   servings: number | null;
+  tags: number[];
 }
 
 export const api = {

@@ -3,9 +3,15 @@ import db from '../db';
 
 const router = Router();
 
-// Get all tags
+// Get all tags (with recipe usage counts)
 router.get('/', async (req, res) => {
-  const tags = db.prepare('SELECT * FROM tags').all();
+  const tags = db.prepare(`
+    SELECT t.id, t.name, COUNT(rt.recipeId) AS recipeCount
+    FROM tags t
+    LEFT JOIN recipe_tags rt ON rt.tagId = t.id
+    GROUP BY t.id, t.name
+    ORDER BY t.name COLLATE NOCASE
+  `).all();
   res.json(tags);
 });
 

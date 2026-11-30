@@ -8,10 +8,20 @@ const router = useRouter();
 const route = useRoute();
 const isNew = computed(() => router.currentRoute.value.params.id === undefined);
 
-const form = reactive<RecipePayload>({
+interface RecipeForm {
+  title: string;
+  description: string;
+  ingredients: string;
+  instructions: string;
+  prepTime: number | null;
+  cookTime: number | null;
+  servings: number | null;
+}
+
+const form = reactive<RecipeForm>({
   title: '',
   description: '',
-  ingredients: [],
+  ingredients: '',
   instructions: '',
   prepTime: null,
   cookTime: null,
@@ -37,9 +47,9 @@ async function submit() {
   if (loading.value) return;
   loading.value = true;
   try {
-    const payload = {
+    const payload: RecipePayload = {
       ...form,
-      ingredients: typeof form.ingredients === 'string' ? form.ingredients.split(/\n|,/).filter(Boolean) : form.ingredients,
+      ingredients: form.ingredients.split(/\n|,/).filter(Boolean),
       tags: selectedTags.value,
     };
     if (isNew.value) {
