@@ -1,5 +1,24 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale, PointElement, LineElement } from 'chart.js'
+import { Chart } from 'vue-chartjs'
+
+ChartJS.register(
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement
+)
+
+// State
+const csvData = ref<any[]>([])
+const spendingCategories = ref<Record<string, number>>({})
+const loading = ref(true)
+const csvError = ref('')
 
 // Sample CSV data for demonstration
 const sampleData = `Date,Description,Amount,Category
@@ -87,14 +106,36 @@ const sampleData = `Date,Description,Amount,Category
 2026-12-31,Other,75.00,Other
 `
 
-// State
-const csvData = ref<any[]>([])
-const spendingCategories = ref<Record<string, number>>({})
-const loading = ref(true)
+// Chart data and methods
+const spendingChart = ref(null)
+const pieData = ref({
+  labels: [],
+  datasets: []
+})
+
+const renderPieChart = () => {
+  if (!csvData.value || csvData.value.length === 0) return
+  
+  const categories = Object.keys(spendingCategories)
+  const total = Object.values(spendingCategories).reduce((sum, v) => sum + v, 0)
+  
+  pieData.value = {
+    labels: categories,
+    datasets: [
+      {
+        backgroundColor: ['#41B883', '#E46651', '#00D8FF', '#DD1B16', '#F4E03D', '#FCA31D'],
+        data: categories.map(cat => spendingCategories[cat] || 0)
+      }
+    ]
+  }
+}
+
+const summary = ref('')
 
 // Process and load CSV data
 const loadCSV = (file?: File) => {
   loading.value = true
+  csvError.value = ''
   if (file) {
     const reader = new FileReader()
     reader.onload = (e) => {
@@ -104,8 +145,7 @@ const loadCSV = (file?: File) => {
     reader.readAsText(file)
     return
   }
-
-  // Fallback to sample data
+  
   setTimeout(() => {
     const rows = sampleData.split('\n').slice(1)
     const data = rows.map(row => {
@@ -117,16 +157,15 @@ const loadCSV = (file?: File) => {
         category: values[3]
       }
     })
-
+    
     csvData.value = data
-
-    // Aggregate spending by category
+    
     data.forEach(row => {
       if (row.category) {
         spendingCategories[row.category] = (spendingCategories[row.category] || 0) + row.amount
       }
     })
-
+    
     loading.value = false
   }, 500)
 }
@@ -134,33 +173,57 @@ const loadCSV = (file?: File) => {
 const processCSV = (text: string) => {
   const lines = text.split('\n')
   const data: any[] = []
-
+  let csvError = ''
+  
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
     if (!line) continue
-
-    // Parse CSV with comma separation
+    
     const values = line.split(',')
-    if (values.length >= 3) {
-      data.push({
-        date: values[0],
-        description: values[1],
-        amount: parseFloat(values[2]),
-        category: values[3] ?? ''
-      })
+    
+    // Validate row structure
+    if (values.length < 3) {
+      csvError = `Line ${i + 1}: Insufficient columns (need at least 3)`
+      continue
     }
+    
+    const dateStr = values[0]
+    
+    // Validate date format (basic check for YYYY-MM-DD)
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/
+    if (!dateRegex.test(dateStr)) {
+      csvError = `Line ${i + 1}: Invalid date format (expected YYYY-MM-DD)`
+      continue
+    }
+    
+    // Validate amount is a number
+    const amount = parseFloat(values[2])
+    if (isNaN(amount)) {
+      csvError = `Line ${i + 1}: Invalid amount (must be a number)`
+      continue
+    }
+    
+    data.push({
+      date: dateStr,
+      description: values[1],
+      amount: amount,
+      category: values[3] ?? ''
+    })
   }
-
+  
   csvData.value = data
-
-  // Aggregate spending by category
-  data.forEach(row => {
-    if (row.category) {
-      spendingCategories[row.category] = (spendingCategories[row.category] || 0) + row.amount
-    }
-  })
-
-  loading.value = false
+  csvError.value = csvError
+  
+  if (csvError.value) {
+    loading.value = false
+  } else {
+    data.forEach(row => {
+      if (row.category) {
+        spendingCategories[row.category] = (spendingCategories[row.category] || 0) + row.amount
+      }
+    })
+    loading.value = false
+  }
 }
 
 const onFileUpload = (event: Event) => {
@@ -171,8 +234,6 @@ const onFileUpload = (event: Event) => {
   }
 }
 
-const summary = ref('')
-
 // Load data on mount
 onMounted(() => {
   loadCSV()
@@ -181,14 +242,19 @@ onMounted(() => {
 // Methods
 const showSummary = () => {
   summary.value = 'Total Spending: $' + Object.values(spendingCategories).reduce((sum, v) => sum + v, 0).toFixed(2)
+  renderPieChart()
 }
 
-const refreshChart = () => {}
+const refreshChart = () => {
+  renderPieChart()
+}
 
 const closeBudgetView = () => {
   csvData.value = []
   spendingCategories.value = {}
   summary.value = ''
+  pieData.value = { labels: [], datasets: [] }
+  csvError.value = ''
   loadCSV()
 }
 
@@ -199,7 +265,7 @@ const openBudgetView = () => {
 const downloadCSV = () => {
   if (csvData.value.length === 0) return
   const csv = 'Date,Description,Amount,Category\n' + csvData.value.map(row => row.date + ',' + row.description + ',' + row.amount + ',' + row.category).join('\n')
-
+  
   const blob = new Blob([csv], { type: 'text/csv' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -226,14 +292,14 @@ const downloadCSV = () => {
               ${{ Object.values(spendingCategories).reduce((sum, v) => sum + v, 0).toFixed(2) }}
             </p>
           </v-card>
-
+          
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Categories</h3>
             <p class="text-h4 font-weight-bold text-success">
               {{ Object.keys(spendingCategories).length }}
             </p>
           </v-card>
-
+          
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Transactions</h3>
             <p class="text-h4 font-weight-bold text-info">
@@ -241,7 +307,7 @@ const downloadCSV = () => {
             </p>
           </v-card>
         </div>
-
+        
         <div class="pie-chart-wrapper mt-6">
           <v-card variant="outlined" class="pa-4 text-center">
             <h3 class="text-h6 mb-4">Spending by Category</h3>
@@ -258,11 +324,11 @@ const downloadCSV = () => {
             </div>
           </v-card>
         </div>
-
-        <div v-if="summary && summary.startsWith('CSV Error')" class="text-error mt-4 text-center">
-          {{ summary }}
+        
+        <div v-if="csvError" class="text-error mt-4 text-center">
+          CSV Error: {{ csvError }}
         </div>
-
+        
         <v-card class="mt-6">
           <v-card-title>Spending Categories</v-card-title>
           <v-card-text>
@@ -280,17 +346,16 @@ const downloadCSV = () => {
               </v-list-item>
             </v-list>
           </v-card-text>
+          <v-card-actions>
+            <v-btn color="primary" @click="downloadCSV()">Download CSV</v-btn>
+            <v-btn variant="outlined" @click="refreshChart()">Refresh Chart</v-btn>
+            <v-spacer />
+            <v-btn color="secondary" @click="loadCSV()">Load Sample</v-btn>
+          </v-card-actions>
         </v-card>
-
-        <v-card-actions>
-          <v-btn color="primary" @click="downloadCSV()">Download CSV</v-btn>
-          <v-btn variant="outlined" @click="refreshChart()">Refresh Chart</v-btn>
-          <v-spacer />
-          <v-btn color="secondary" @click="loadCSV()">Load Sample</v-btn>
-        </v-card-actions>
       </v-card-text>
     </v-card>
-
+    
     <v-card class="mt-6">
       <v-card-header>
         <v-card-title>Upload CSV</v-card-title>
@@ -307,7 +372,7 @@ const downloadCSV = () => {
         </p>
       </v-card-text>
     </v-card>
-
+    
     <v-card class="mt-6">
       <v-card-header>
         <v-card-title>Spending Breakdown by Date</v-card-title>
@@ -349,7 +414,7 @@ const downloadCSV = () => {
     height: 300px;
     width: 100%;
   }
-
+  
   .spacing-card {
     margin-bottom: 1rem;
   }
