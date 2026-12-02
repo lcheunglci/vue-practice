@@ -10,5 +10,16 @@ export default mergeConfig(
       exclude: [...configDefaults.exclude, 'e2e/**'],
       root: fileURLToPath(new URL('./', import.meta.url)),
     },
+    css: {
+      transform: {
+        propertyReadwrite: ['value'],
+        transform: (content: string, id: string) => {
+          if (id.endsWith('.css')) {
+            return { code: content.replace(/@import.*;/g, '') }
+          }
+          return { code: content }
+        },
+      },
+    },
   }),
 )

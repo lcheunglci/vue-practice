@@ -174,8 +174,14 @@ const processCSV = (text: string) => {
   const lines = text.split('\n')
   const data: any[] = []
   let csvError = ''
+  let startIndex = 0
   
-  for (let i = 0; i < lines.length; i++) {
+  // Skip header row (first line)
+  if (lines.length > 0 && lines[0].trim().toLowerCase().includes('date')) {
+    startIndex = 1
+  }
+  
+  for (let i = startIndex; i < lines.length; i++) {
     const line = lines[i].trim()
     if (!line) continue
     
