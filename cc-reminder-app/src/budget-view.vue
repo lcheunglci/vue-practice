@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale, PointElement, LineElement } from 'chart.js'
 import { Chart } from 'vue-chartjs'
+import { parseCSV, aggregateByCategory } from './lib/csv'
 
 ChartJS.register(
   Title,
@@ -108,29 +109,31 @@ const sampleData = `Date,Description,Amount,Category
 
 // Chart data and methods
 const spendingChart = ref(null)
-const pieData = ref({
-  labels: [],
-  datasets: []
-})
+const pieData = ref<{ labels: string[]; datasets: any[] }>({ labels: [], datasets: [] })
 
 const renderPieChart = () => {
   if (!csvData.value || csvData.value.length === 0) return
   
-  const categories = Object.keys(spendingCategories)
-  const total = Object.values(spendingCategories).reduce((sum, v) => sum + v, 0)
+  const categories = Object.keys(spendingCategories.value)
+  const total = Object.values(spendingCategories.value).reduce((sum, v) => sum + v, 0)
   
   pieData.value = {
     labels: categories,
     datasets: [
       {
         backgroundColor: ['#41B883', '#E46651', '#00D8FF', '#DD1B16', '#F4E03D', '#FCA31D'],
-        data: categories.map(cat => spendingCategories[cat] || 0)
+        data: categories.map(cat => spendingCategories.value[cat] || 0)
       }
     ]
   }
 }
 
 const summary = ref('')
+
+// Derived values for template
+const totalSpending = computed(() => Object.values(spendingCategories.value).reduce((sum, v) => sum + v, 0))
+const categoryCount = computed(() => Object.keys(spendingCategories.value).length)
+const spendingEntries = computed(() => Object.entries(spendingCategories.value) as [string, number][])
 
 // Process and load CSV data
 const loadCSV = (file?: File) => {
@@ -152,8 +155,8 @@ const loadCSV = (file?: File) => {
       const values = row.split(',')
       return {
         date: values[0],
-        description: values[1],
-        amount: parseFloat(values[2]),
+        description: values[1]!,
+        amount: parseFloat(values[2] ?? ''),
         category: values[3]
       }
     })
@@ -162,7 +165,7 @@ const loadCSV = (file?: File) => {
     
     data.forEach(row => {
       if (row.category) {
-        spendingCategories[row.category] = (spendingCategories[row.category] || 0) + row.amount
+        spendingCategories.value[row.category] = (spendingCategories.value[row.category] || 0) + row.amount
       }
     })
     
@@ -171,70 +174,17 @@ const loadCSV = (file?: File) => {
 }
 
 const processCSV = (text: string) => {
-  const lines = text.split('\n')
-  const data: any[] = []
-  let csvError = ''
-  let startIndex = 0
-  
-  // Skip header row (first line)
-  if (lines.length > 0 && lines[0].trim().toLowerCase().includes('date')) {
-    startIndex = 1
-  }
-  
-  for (let i = startIndex; i < lines.length; i++) {
-    const line = lines[i].trim()
-    if (!line) continue
-    
-    const values = line.split(',')
-    
-    // Validate row structure
-    if (values.length < 3) {
-      csvError = `Line ${i + 1}: Insufficient columns (need at least 3)`
-      continue
-    }
-    
-    const dateStr = values[0]
-    
-    // Validate date format (basic check for YYYY-MM-DD)
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/
-    if (!dateRegex.test(dateStr)) {
-      csvError = `Line ${i + 1}: Invalid date format (expected YYYY-MM-DD)`
-      continue
-    }
-    
-    // Validate amount is a number
-    const amount = parseFloat(values[2])
-    if (isNaN(amount)) {
-      csvError = `Line ${i + 1}: Invalid amount (must be a number)`
-      continue
-    }
-    
-    data.push({
-      date: dateStr,
-      description: values[1],
-      amount: amount,
-      category: values[3] ?? ''
-    })
-  }
-  
+  const { data, error } = parseCSV(text)
   csvData.value = data
-  csvError.value = csvError
-  
-  if (csvError.value) {
-    loading.value = false
-  } else {
-    data.forEach(row => {
-      if (row.category) {
-        spendingCategories[row.category] = (spendingCategories[row.category] || 0) + row.amount
-      }
-    })
-    loading.value = false
+  csvError.value = error
+  if (!error) {
+    spendingCategories.value = aggregateByCategory(data)
   }
+  loading.value = false
 }
 
-const onFileUpload = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
+const onFileUpload = (files: File | File[] | null) => {
+  const file = Array.isArray(files) ? files[0] : files
   if (file) {
     loadCSV(file)
   }
@@ -295,14 +245,14 @@ const downloadCSV = () => {
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Total Spending</h3>
             <p class="text-h4 font-weight-bold text-primary">
-              ${{ Object.values(spendingCategories).reduce((sum, v) => sum + v, 0).toFixed(2) }}
+              ${{ totalSpending.toFixed(2) }}
             </p>
           </v-card>
           
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Categories</h3>
             <p class="text-h4 font-weight-bold text-success">
-              {{ Object.keys(spendingCategories).length }}
+              {{ categoryCount }}
             </p>
           </v-card>
           
@@ -319,7 +269,7 @@ const downloadCSV = () => {
             <h3 class="text-h6 mb-4">Spending by Category</h3>
             <div class="d-flex flex-wrap justify-center gap-3">
               <v-chip
-                v-for="(amount, category) in spendingCategories"
+                v-for="[category, amount] in spendingEntries"
                 :key="category"
                 color="primary"
                 variant="outlined"
@@ -340,13 +290,13 @@ const downloadCSV = () => {
           <v-card-text>
             <v-list>
               <v-list-item
-                v-for="(amount, category) in spendingCategories"
+                v-for="[category, amount] in spendingEntries"
                 :key="category"
               >
                 <v-list-item-title>{{ category }}</v-list-item-title>
                 <v-list-item-subtitle>
                   ${{ amount.toFixed(2) }} ({{
-                    ((amount / Object.values(spendingCategories).reduce((sum, v) => sum + v, 0)) * 100).toFixed(1)
+                    ((amount / (totalSpending || 1)) * 100).toFixed(1)
                   }}%)
                 </v-list-item-subtitle>
               </v-list-item>
