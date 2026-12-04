@@ -24,12 +24,9 @@ ChartJS.register(
   LineElement,
 )
 
-export interface Transaction {
-  date: string
-  description: string
-  amount: number
-  category: string
-}
+import type { Transaction } from '../types'
+
+export type { Transaction }
 
 export function useBudget() {
   const csvData = ref<Transaction[]>([])

@@ -1,9 +1,6 @@
-export interface Transaction {
-  date: string
-  description: string
-  amount: number
-  category: string
-}
+import type { Transaction } from '../types'
+
+export type { Transaction } from '../types'
 
 export interface ParseResult {
   data: Transaction[]

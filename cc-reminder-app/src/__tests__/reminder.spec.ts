@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import type { Reminder } from '../types'
 
 // Helper function to create a reminder
-function createReminder(date: string, description: string) {
+function createReminder(date: string, description: string): Reminder {
   return {
     id: Date.now().toString() + Math.random().toString(36).slice(2),
     date: new Date(date + 'T00:00:00').toISOString(),

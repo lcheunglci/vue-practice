@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { VMenu, VBtn, VIcon, VTextField, VCard, VCardTitle, VCardText, VCardActions, VList, VListItem, VListItemTitle, VListItemSubtitle, VDivider, VAlert } from 'vuetify/components'
+import type { Reminder } from './types'
 // State
 const showReminderModal = ref(false)
 const selectedDate = ref(new Date())
@@ -8,7 +9,7 @@ const selectedDateStr = ref(new Date().toISOString().split('T')[0])
 const reminderDescription = ref('')
 const formError = ref('')
 
-const reminders = ref<any[]>([])
+const reminders = ref<Reminder[]>([])
 
 // Local storage key
 const REMINDER_STORAGE_KEY = 'cc-reminders'
@@ -18,7 +19,7 @@ onMounted(() => {
   const saved = localStorage.getItem(REMINDER_STORAGE_KEY)
   if (saved) {
     try {
-      reminders.value = JSON.parse(saved)
+      reminders.value = JSON.parse(saved) as Reminder[]
     } catch (e) {
       console.error('Failed to parse reminders from localStorage', e)
     }
@@ -85,7 +86,7 @@ const addReminder = () => {
     return
   }
 
-  const newReminder = {
+  const newReminder: Reminder = {
     id: Date.now().toString(),
     date: new Date(dateStr + 'T00:00:00').toISOString(),
     description: description,
@@ -97,7 +98,7 @@ const addReminder = () => {
 }
 
 const deleteReminder = (id: string) => {
-  reminders.value = reminders.value.filter(r => (r as any).id !== id)
+  reminders.value = reminders.value.filter(r => r.id !== id)
 }
 
 const formatDate = (dateString: string) => {

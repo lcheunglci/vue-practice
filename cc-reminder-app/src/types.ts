@@ -1,0 +1,23 @@
+/** A saved reminder for a bill or task. */
+export interface Reminder {
+  /** Unique identifier (timestamp-based string). */
+  id: string
+  /** ISO 8601 date-time string for the due date. */
+  date: string
+  /** Short description of the reminder. */
+  description: string
+  /** ISO 8601 date-time string for when the reminder was created. */
+  createdAt: string
+}
+
+/** A single parsed bank-statement row. */
+export interface Transaction {
+  /** Date in YYYY-MM-DD format. */
+  date: string
+  /** Transaction description. */
+  description: string
+  /** Amount in the account currency. */
+  amount: number
+  /** Spending category (may be empty). */
+  category: string
+}

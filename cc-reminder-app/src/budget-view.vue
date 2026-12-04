@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale, PointElement, LineElement } from 'chart.js'
 import { Chart } from 'vue-chartjs'
 import { parseCSV, aggregateByCategory } from './lib/csv'
+import type { Transaction } from './types'
 
 ChartJS.register(
   Title,
@@ -16,7 +17,7 @@ ChartJS.register(
 )
 
 // State
-const csvData = ref<any[]>([])
+const csvData = ref<Transaction[]>([])
 const spendingCategories = ref<Record<string, number>>({})
 const loading = ref(true)
 const csvError = ref('')
@@ -150,26 +151,7 @@ const loadCSV = (file?: File) => {
   }
   
   setTimeout(() => {
-    const rows = sampleData.split('\n').slice(1)
-    const data = rows.map(row => {
-      const values = row.split(',')
-      return {
-        date: values[0],
-        description: values[1]!,
-        amount: parseFloat(values[2] ?? ''),
-        category: values[3]
-      }
-    })
-    
-    csvData.value = data
-    
-    data.forEach(row => {
-      if (row.category) {
-        spendingCategories.value[row.category] = (spendingCategories.value[row.category] || 0) + row.amount
-      }
-    })
-    
-    loading.value = false
+    processCSV(sampleData)
   }, 500)
 }
 
