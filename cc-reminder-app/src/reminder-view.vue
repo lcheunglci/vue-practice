@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { storeToRefs } from 'pinia'
 import { VMenu, VBtn, VIcon, VTextField, VCard, VCardTitle, VCardText, VCardActions, VList, VListItem, VListItemTitle, VListItemSubtitle, VDivider, VAlert } from 'vuetify/components'
-import type { Reminder } from './types'
+import { useReminderStore } from './stores/reminder'
+
 // State
 const showReminderModal = ref(false)
 const selectedDate = ref(new Date())
@@ -9,54 +11,9 @@ const selectedDateStr = ref(new Date().toISOString().split('T')[0])
 const reminderDescription = ref('')
 const formError = ref('')
 
-const reminders = ref<Reminder[]>([])
-
-// Local storage key
-const REMINDER_STORAGE_KEY = 'cc-reminders'
-
-// Load reminders from localStorage on mount
-onMounted(() => {
-  const saved = localStorage.getItem(REMINDER_STORAGE_KEY)
-  if (saved) {
-    try {
-      reminders.value = JSON.parse(saved) as Reminder[]
-    } catch (e) {
-      console.error('Failed to parse reminders from localStorage', e)
-    }
-  }
-})
-
-// Save reminders to localStorage
-const saveReminders = () => {
-  localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(reminders.value))
-}
-
-// Watch for changes and save
-watch(reminders, saveReminders, { deep: true })
-
-// Computed properties
-const upcomingReminders = computed(() => {
-  const now = new Date()
-  const nextWeek = new Date(now)
-  nextWeek.setDate(now.getDate() + 7)
-  
-  return reminders.value
-    .filter(r => {
-      const reminderDate = new Date(r.date)
-      return reminderDate >= now && reminderDate <= nextWeek
-    })
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-})
-
-const overdueReminders = computed(() => {
-  const now = new Date()
-  return reminders.value
-    .filter(r => {
-      const reminderDate = new Date(r.date)
-      return reminderDate < now
-    })
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-})
+// Reminder store (persisted to localStorage via pinia-plugin-persistedstate)
+const reminderStore = useReminderStore()
+const { upcomingReminders, overdueReminders } = storeToRefs(reminderStore)
 
 // Methods
 const openReminderModal = () => {
@@ -74,7 +31,6 @@ const closeReminderModal = () => {
 
 const addReminder = () => {
   const description = reminderDescription.value.trim()
-  const dateStr = selectedDateStr.value
 
   if (!description) {
     formError.value = 'Please enter a reminder description.'
@@ -86,19 +42,12 @@ const addReminder = () => {
     return
   }
 
-  const newReminder: Reminder = {
-    id: Date.now().toString(),
-    date: new Date(dateStr + 'T00:00:00').toISOString(),
-    description: description,
-    createdAt: new Date().toISOString()
-  }
-
-  reminders.value.push(newReminder)
+  reminderStore.addReminder(description, selectedDateStr.value)
   closeReminderModal()
 }
 
 const deleteReminder = (id: string) => {
-  reminders.value = reminders.value.filter(r => r.id !== id)
+  reminderStore.deleteReminder(id)
 }
 
 const formatDate = (dateString: string) => {
