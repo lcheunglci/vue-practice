@@ -73,6 +73,43 @@ describe('parseCSV', () => {
     expect(data[0]!.category).toBe('')
   })
 
+  it('should parse quoted fields containing commas', () => {
+    const { data, error } = parseCSV(
+      'Date,Description,Amount,Category\n2026-01-01,"AMAZON MKTPLACE PMTS, SEATTLE WA",42.99,Shopping',
+    )
+    expect(error).toBe('')
+    expect(data).toHaveLength(1)
+    expect(data[0]).toEqual({
+      date: '2026-01-01',
+      description: 'AMAZON MKTPLACE PMTS, SEATTLE WA',
+      amount: 42.99,
+      category: 'Shopping',
+    })
+  })
+
+  it('should parse escaped quotes inside quoted fields', () => {
+    const { data } = parseCSV(
+      'Date,Description,Amount,Category\n2026-01-01,"Coffee ""To Go""",4.50,Dining',
+    )
+    expect(data).toHaveLength(1)
+    expect(data[0]!.description).toBe('Coffee "To Go"')
+  })
+
+  it('should parse CRLF line endings', () => {
+    const { data, error } = parseCSV(
+      'Date,Description,Amount,Category\r\n2026-01-01,Groceries,150.50,Food\r\n2026-01-05,Utilities,89.99,Utilities\r\n',
+    )
+    expect(error).toBe('')
+    expect(data).toHaveLength(2)
+    expect(data[1]!.description).toBe('Utilities')
+  })
+
+  it('should not treat a data row with "date" in the description as a header', () => {
+    const { data } = parseCSV('2026-01-01,Date night,50.00,Dining')
+    expect(data).toHaveLength(1)
+    expect(data[0]!.description).toBe('Date night')
+  })
+
   it('should parse the full sample data set', () => {
     const sample = `Date,Description,Amount,Category
 2026-01-01,Groceries,150.50,Food

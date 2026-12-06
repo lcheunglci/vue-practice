@@ -1,3 +1,4 @@
+import * as Papa from 'papaparse'
 import type { Transaction } from '../types'
 
 export type { Transaction } from '../types'
@@ -8,51 +9,66 @@ export interface ParseResult {
 }
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
+const MIN_COLUMNS = 3
 
 /**
  * Parse CSV text in the format: Date,Description,Amount,Category
- * - Skips a header row if the first line contains "date".
+ * - Uses Papa Parse so quoted fields, embedded commas, escaped quotes and CRLF
+ *   line endings are handled correctly.
+ * - Skips a header row if the first cell contains "date".
  * - Validates minimum column count, date format (YYYY-MM-DD) and numeric amount.
  * - Returns parsed rows plus the last validation error (if any).
  */
 export function parseCSV(text: string): ParseResult {
-  const lines = text.split('\n')
+  const { data: rows, errors } = Papa.parse<string[]>(text, {
+    header: false,
+    skipEmptyLines: 'greedy',
+  })
+
   const data: Transaction[] = []
   let error = ''
-  let startIndex = 0
 
-  if (lines.length > 0 && lines[0]!.trim().toLowerCase().includes('date')) {
+  // Surface structural issues (e.g. unmatched quotes) reported by Papa Parse.
+  // Delimiter warnings are ignored: auto-detection falls back to a comma,
+  // which the column/date/amount validation below already handles.
+  const structuralError = errors.find((parseError) => parseError.type === 'Quotes')
+  if (structuralError) {
+    const rowNumber = typeof structuralError.row === 'number' ? structuralError.row + 1 : 1
+    error = `Line ${rowNumber}: ${structuralError.message}`
+  }
+
+  let startIndex = 0
+  const firstRow = rows[0]
+  if (firstRow && (firstRow[0] ?? '').trim().toLowerCase().includes('date')) {
     startIndex = 1
   }
 
-  for (let i = startIndex; i < lines.length; i++) {
-    const line = lines[i]!.trim()
-    if (!line) continue
+  for (let i = startIndex; i < rows.length; i++) {
+    const values = rows[i] ?? []
+    const lineNumber = i + 1
 
-    const values = line.split(',')
-
-    if (values.length < 3) {
-      error = `Line ${i + 1}: Insufficient columns (need at least 3)`
+    if (values.length < MIN_COLUMNS) {
+      error = `Line ${lineNumber}: Insufficient columns (need at least 3)`
       continue
     }
 
-    const dateStr = values[0]!
+    const dateStr = (values[0] ?? '').trim()
     if (!DATE_REGEX.test(dateStr)) {
-      error = `Line ${i + 1}: Invalid date format (expected YYYY-MM-DD)`
+      error = `Line ${lineNumber}: Invalid date format (expected YYYY-MM-DD)`
       continue
     }
 
-    const amount = parseFloat(values[2] ?? '')
-    if (isNaN(amount)) {
-      error = `Line ${i + 1}: Invalid amount (must be a number)`
+    const amount = Number.parseFloat((values[2] ?? '').trim())
+    if (Number.isNaN(amount)) {
+      error = `Line ${lineNumber}: Invalid amount (must be a number)`
       continue
     }
 
     data.push({
       date: dateStr,
-      description: values[1]!,
+      description: (values[1] ?? '').trim(),
       amount,
-      category: values[3] ?? '',
+      category: (values[3] ?? '').trim(),
     })
   }
 
