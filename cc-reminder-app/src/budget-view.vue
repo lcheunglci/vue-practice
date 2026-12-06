@@ -1,25 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale, PointElement, LineElement } from 'chart.js'
-import { Chart } from 'vue-chartjs'
 import { parseCSV, aggregateByCategory } from './lib/csv'
 import type { Transaction } from './types'
-
-ChartJS.register(
-  Title,
-  Tooltip,
-  Legend,
-  BarElement,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement
-)
 
 // State
 const csvData = ref<Transaction[]>([])
 const spendingCategories = ref<Record<string, number>>({})
-const loading = ref(true)
 const csvError = ref('')
 
 // Sample CSV data for demonstration
@@ -108,29 +94,6 @@ const sampleData = `Date,Description,Amount,Category
 2026-12-31,Other,75.00,Other
 `
 
-// Chart data and methods
-const spendingChart = ref(null)
-const pieData = ref<{ labels: string[]; datasets: any[] }>({ labels: [], datasets: [] })
-
-const renderPieChart = () => {
-  if (!csvData.value || csvData.value.length === 0) return
-  
-  const categories = Object.keys(spendingCategories.value)
-  const total = Object.values(spendingCategories.value).reduce((sum, v) => sum + v, 0)
-  
-  pieData.value = {
-    labels: categories,
-    datasets: [
-      {
-        backgroundColor: ['#41B883', '#E46651', '#00D8FF', '#DD1B16', '#F4E03D', '#FCA31D'],
-        data: categories.map(cat => spendingCategories.value[cat] || 0)
-      }
-    ]
-  }
-}
-
-const summary = ref('')
-
 // Derived values for template
 const totalSpending = computed(() => Object.values(spendingCategories.value).reduce((sum, v) => sum + v, 0))
 const categoryCount = computed(() => Object.keys(spendingCategories.value).length)
@@ -138,7 +101,6 @@ const spendingEntries = computed(() => Object.entries(spendingCategories.value) 
 
 // Process and load CSV data
 const loadCSV = (file?: File) => {
-  loading.value = true
   csvError.value = ''
   if (file) {
     const reader = new FileReader()
@@ -162,7 +124,6 @@ const processCSV = (text: string) => {
   if (!error) {
     spendingCategories.value = aggregateByCategory(data)
   }
-  loading.value = false
 }
 
 const onFileUpload = (files: File | File[] | null) => {
@@ -178,28 +139,6 @@ onMounted(() => {
 })
 
 // Methods
-const showSummary = () => {
-  summary.value = 'Total Spending: $' + Object.values(spendingCategories).reduce((sum, v) => sum + v, 0).toFixed(2)
-  renderPieChart()
-}
-
-const refreshChart = () => {
-  renderPieChart()
-}
-
-const closeBudgetView = () => {
-  csvData.value = []
-  spendingCategories.value = {}
-  summary.value = ''
-  pieData.value = { labels: [], datasets: [] }
-  csvError.value = ''
-  loadCSV()
-}
-
-const openBudgetView = () => {
-  showSummary()
-}
-
 const downloadCSV = () => {
   if (csvData.value.length === 0) return
   const csv = 'Date,Description,Amount,Category\n' + csvData.value.map(row => row.date + ',' + row.description + ',' + row.amount + ',' + row.category).join('\n')
@@ -219,9 +158,7 @@ const downloadCSV = () => {
 <template>
   <v-container class="mt-6">
     <v-card class="mb-6">
-      <v-card-header>
-        <v-card-title>Budget Overview</v-card-title>
-      </v-card-header>
+      <v-card-title>Budget Overview</v-card-title>
       <v-card-text>
         <div class="d-flex justify-space-around flex-wrap">
           <v-card class="mb-4 pa-4" width="200">
@@ -246,7 +183,7 @@ const downloadCSV = () => {
           </v-card>
         </div>
         
-        <div class="pie-chart-wrapper mt-6">
+        <div class="mt-6">
           <v-card variant="outlined" class="pa-4 text-center">
             <h3 class="text-h6 mb-4">Spending by Category</h3>
             <div class="d-flex flex-wrap justify-center gap-3">
@@ -286,7 +223,6 @@ const downloadCSV = () => {
           </v-card-text>
           <v-card-actions>
             <v-btn color="primary" @click="downloadCSV()">Download CSV</v-btn>
-            <v-btn variant="outlined" @click="refreshChart()">Refresh Chart</v-btn>
             <v-spacer />
             <v-btn color="secondary" @click="loadCSV()">Load Sample</v-btn>
           </v-card-actions>
@@ -295,9 +231,7 @@ const downloadCSV = () => {
     </v-card>
     
     <v-card class="mt-6">
-      <v-card-header>
-        <v-card-title>Upload CSV</v-card-title>
-      </v-card-header>
+      <v-card-title>Upload CSV</v-card-title>
       <v-card-text>
         <v-file-input
           label="Upload CSV file"
@@ -312,9 +246,7 @@ const downloadCSV = () => {
     </v-card>
     
     <v-card class="mt-6">
-      <v-card-header>
-        <v-card-title>Spending Breakdown by Date</v-card-title>
-      </v-card-header>
+      <v-card-title>Spending Breakdown by Date</v-card-title>
       <v-card-text>
         <v-table density="compact">
           <thead>
@@ -330,8 +262,8 @@ const downloadCSV = () => {
               <td>{{ row.date }}</td>
               <td>{{ row.description }}</td>
               <td class="font-weight-medium" :class="{
-                'text-green-600': row.amount < 0,
-                'text-red-600': row.amount > 0
+                'text-success': row.amount < 0,
+                'text-error': row.amount > 0
               }">
                 ${{ Math.abs(row.amount).toFixed(2) }}
               </td>
@@ -345,15 +277,3 @@ const downloadCSV = () => {
     </v-card>
   </v-container>
 </template>
-
-<style scoped>
-  .pie-chart-wrapper {
-    position: relative;
-    height: 300px;
-    width: 100%;
-  }
-  
-  .spacing-card {
-    margin-bottom: 1rem;
-  }
-</style>

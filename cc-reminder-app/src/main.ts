@@ -3,17 +3,13 @@ import App from './App.vue'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
-import { VDateInput } from 'vuetify/labs/VDateInput'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 
 const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)
 const vuetify = createVuetify({
-  components: {
-    ...components,
-    VDateInput,
-  },
+  components,
   directives,
   theme: {
     defaultTheme: 'light',
