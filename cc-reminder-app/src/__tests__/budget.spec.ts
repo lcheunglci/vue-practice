@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseCSV, aggregateByCategory } from '../lib/csv'
+import { parseCSV, aggregateByCategory, transactionsToCSV } from '../lib/csv'
 
 describe('parseCSV', () => {
   it('should parse sample data into transactions', () => {
@@ -145,5 +145,46 @@ describe('aggregateByCategory', () => {
 
   it('should return an empty object for no data', () => {
     expect(aggregateByCategory([])).toEqual({})
+  })
+})
+
+describe('transactionsToCSV', () => {
+  it('should quote fields containing commas', () => {
+    const csv = transactionsToCSV([
+      {
+        date: '2026-01-01',
+        description: 'AMAZON MKTPLACE PMTS, SEATTLE WA',
+        amount: 42.99,
+        category: 'Shopping',
+      },
+    ])
+
+    expect(csv).toContain('"AMAZON MKTPLACE PMTS, SEATTLE WA"')
+  })
+
+  it('should round-trip transactions through parseCSV', () => {
+    const original = [
+      {
+        date: '2026-01-01',
+        description: 'AMAZON MKTPLACE PMTS, SEATTLE WA',
+        amount: 42.99,
+        category: 'Shopping',
+      },
+      {
+        date: '2026-01-05',
+        description: 'Coffee "To Go"',
+        amount: 4.5,
+        category: 'Dining',
+      },
+    ]
+
+    const { data, error } = parseCSV(transactionsToCSV(original))
+
+    expect(error).toBe('')
+    expect(data).toEqual(original)
+  })
+
+  it('should include the header row for empty data', () => {
+    expect(transactionsToCSV([])).toBe('Date,Description,Amount,Category\n')
   })
 })

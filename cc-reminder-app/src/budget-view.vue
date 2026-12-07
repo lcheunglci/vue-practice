@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { parseCSV, aggregateByCategory } from './lib/csv'
+import { parseCSV, aggregateByCategory, transactionsToCSV } from './lib/csv'
 import type { Transaction } from './types'
 
 // State
@@ -141,8 +141,8 @@ onMounted(() => {
 // Methods
 const downloadCSV = () => {
   if (csvData.value.length === 0) return
-  const csv = 'Date,Description,Amount,Category\n' + csvData.value.map(row => row.date + ',' + row.description + ',' + row.amount + ',' + row.category).join('\n')
-  
+  const csv = transactionsToCSV(csvData.value)
+
   const blob = new Blob([csv], { type: 'text/csv' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

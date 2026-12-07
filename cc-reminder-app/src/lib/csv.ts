@@ -10,6 +10,7 @@ export interface ParseResult {
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
 const MIN_COLUMNS = 3
+const CSV_FIELDS = ['Date', 'Description', 'Amount', 'Category']
 
 /**
  * Parse CSV text in the format: Date,Description,Amount,Category
@@ -73,6 +74,21 @@ export function parseCSV(text: string): ParseResult {
   }
 
   return { data, error }
+}
+
+/**
+ * Serialize transactions back to CSV in the format parsed by {@link parseCSV}.
+ * Papa Parse quotes fields containing commas, quotes or newlines, so exported
+ * files can be imported again without corruption.
+ */
+export function transactionsToCSV(data: Transaction[]): string {
+  return Papa.unparse<(string | number)[]>(
+    {
+      fields: CSV_FIELDS,
+      data: data.map((row) => [row.date, row.description, row.amount, row.category]),
+    },
+    { newline: '\n' },
+  )
 }
 
 /** Aggregate transaction amounts by category. */
