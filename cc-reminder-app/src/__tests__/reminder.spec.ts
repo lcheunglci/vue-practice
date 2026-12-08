@@ -15,11 +15,11 @@ function createTestPinia() {
   return pinia
 }
 
-// Helper function to create a reminder
+// Helper function to create a reminder with a date-only value.
 function createReminder(date: string, description: string): Reminder {
   return {
     id: Date.now().toString() + Math.random().toString(36).slice(2),
-    date: new Date(date + 'T00:00:00').toISOString(),
+    date,
     description,
     createdAt: new Date().toISOString()
   }
@@ -45,20 +45,31 @@ describe('Reminder logic', () => {
       createReminder('2026-01-10', 'Past'),
     ]
 
-    const now = new Date('2026-01-15T12:00:00')
-    const nextWeek = new Date(now)
-    nextWeek.setDate(now.getDate() + 7)
+    const today = '2026-01-15'
+    const nextWeek = '2026-01-22'
 
     const upcoming = reminders
-      .filter(r => {
-        const reminderDate = new Date(r.date)
-        return reminderDate >= now && reminderDate <= nextWeek
-      })
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .filter(r => r.date >= today && r.date <= nextWeek)
+      .sort((a, b) => a.date.localeCompare(b.date))
 
     expect(upcoming).toHaveLength(2)
     expect(upcoming[0]!.description).toBe('Tomorrow')
     expect(upcoming[1]!.description).toBe('In 5 days')
+  })
+
+  it('should treat a reminder due today as upcoming, not overdue', () => {
+    const reminders = [
+      createReminder('2026-01-15', 'Today'),
+      createReminder('2026-01-14', 'Yesterday'),
+    ]
+
+    const today = '2026-01-15'
+
+    const upcoming = reminders.filter(r => r.date >= today)
+    const overdue = reminders.filter(r => r.date < today)
+
+    expect(upcoming.map(r => r.description)).toEqual(['Today'])
+    expect(overdue.map(r => r.description)).toEqual(['Yesterday'])
   })
 
   it('should filter overdue reminders', () => {
@@ -68,14 +79,11 @@ describe('Reminder logic', () => {
       createReminder('2026-01-16', 'Tomorrow'),
     ]
 
-    const now = new Date('2026-01-15T12:00:00')
+    const today = '2026-01-15'
 
     const overdue = reminders
-      .filter(r => {
-        const reminderDate = new Date(r.date)
-        return reminderDate < now
-      })
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .filter(r => r.date < today)
+      .sort((a, b) => a.date.localeCompare(b.date))
 
     expect(overdue).toHaveLength(2)
     expect(overdue[0]!.description).toBe('Past')
@@ -89,7 +97,7 @@ describe('Reminder logic', () => {
       createReminder('2026-01-15', 'Middle'),
     ]
 
-    const sorted = reminders.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    const sorted = reminders.sort((a, b) => a.date.localeCompare(b.date))
 
     expect(sorted[0]!.description).toBe('Earlier')
     expect(sorted[1]!.description).toBe('Middle')
@@ -109,7 +117,7 @@ describe('Reminder store', () => {
     localStorage.clear()
   })
 
-  it('adds a trimmed reminder with a unique id', () => {
+  it('adds a trimmed reminder with a date-only due date', () => {
     createTestPinia()
     const store = useReminderStore()
 
@@ -118,7 +126,7 @@ describe('Reminder store', () => {
     expect(store.reminders).toHaveLength(1)
     expect(reminder.description).toBe('Pay card bill')
     expect(reminder.id).toBeTruthy()
-    expect(new Date(reminder.date).getDate()).toBe(20)
+    expect(reminder.date).toBe('2026-01-20')
   })
 
   it('deletes reminders by id', () => {
@@ -132,17 +140,19 @@ describe('Reminder store', () => {
     expect(store.reminders.map((reminder) => reminder.description)).toEqual(['Second'])
   })
 
-  it('classifies upcoming and overdue reminders relative to now', () => {
+  it('classifies upcoming and overdue reminders by calendar day', () => {
     createTestPinia()
     const store = useReminderStore()
 
     store.addReminder('Past', '2026-01-10')
+    store.addReminder('Today', '2026-01-15')
     store.addReminder('Tomorrow', '2026-01-16')
     store.addReminder('Next week', '2026-01-22')
     store.addReminder('Too far out', '2026-02-01')
 
     expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Past'])
     expect(store.upcomingReminders.map((reminder) => reminder.description)).toEqual([
+      'Today',
       'Tomorrow',
       'Next week',
     ])
@@ -162,9 +172,10 @@ describe('Reminder store', () => {
     expect(Array.isArray(parsed)).toBe(true)
     expect(parsed).toHaveLength(1)
     expect(parsed[0].description).toBe('Persist me')
+    expect(parsed[0].date).toBe('2026-01-20')
   })
 
-  it('hydrates from the legacy array format', () => {
+  it('hydrates date-only values from the legacy array format', () => {
     const legacy = [createReminder('2026-01-20', 'Legacy reminder')]
     localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(legacy))
 
@@ -173,6 +184,7 @@ describe('Reminder store', () => {
 
     expect(store.reminders).toHaveLength(1)
     expect(store.reminders[0]!.description).toBe('Legacy reminder')
+    expect(store.reminders[0]!.date).toBe('2026-01-20')
   })
 
   it('hydrates from a wrapped state object', () => {
@@ -184,5 +196,23 @@ describe('Reminder store', () => {
 
     expect(store.reminders).toHaveLength(1)
     expect(store.reminders[0]!.description).toBe('Wrapped reminder')
+  })
+
+  it('migrates legacy ISO timestamps to local date-only values', () => {
+    const legacyDate = new Date('2026-01-20T00:00:00').toISOString()
+    const legacy = [
+      {
+        id: 'legacy',
+        date: legacyDate,
+        description: 'Legacy timestamp',
+        createdAt: legacyDate,
+      },
+    ]
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(legacy))
+
+    createTestPinia()
+    const store = useReminderStore()
+
+    expect(store.reminders[0]!.date).toBe('2026-01-20')
   })
 })

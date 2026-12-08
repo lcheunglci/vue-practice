@@ -2,7 +2,7 @@
 export interface Reminder {
   /** Unique identifier (timestamp-based string). */
   id: string
-  /** ISO 8601 date-time string for the due date. */
+  /** Due date in YYYY-MM-DD format (local calendar date). */
   date: string
   /** Short description of the reminder. */
   description: string

@@ -52,12 +52,9 @@ const deleteReminder = (id: string) => {
 
 const formatDate = (dateString: string) => {
   const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
-  return new Date(dateString).toLocaleDateString(undefined, options)
-}
-
-const formatTime = (dateString: string) => {
-  const date = new Date(dateString)
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  // Parse as a local calendar date so YYYY-MM-DD doesn't shift a day in
+  // negative UTC offsets.
+  return new Date(`${dateString.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, options)
 }
 
 // Keyboard shortcuts: Ctrl+N to add reminder, Escape to close modal
@@ -94,7 +91,7 @@ onBeforeUnmount(() => {
           <v-list-item v-for="reminder in upcomingReminders" :key="reminder.id">
             <v-list-item-title>{{ reminder.description }}</v-list-item-title>
             <v-list-item-subtitle>
-              {{ formatDate(reminder.date) }} at {{ formatTime(reminder.date) }}
+              {{ formatDate(reminder.date) }}
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
@@ -114,7 +111,7 @@ onBeforeUnmount(() => {
           <v-list-item v-for="reminder in overdueReminders" :key="reminder.id">
             <v-list-item-title>{{ reminder.description }}</v-list-item-title>
             <v-list-item-subtitle>
-              {{ formatDate(reminder.date) }} at {{ formatTime(reminder.date) }}
+              {{ formatDate(reminder.date) }}
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
