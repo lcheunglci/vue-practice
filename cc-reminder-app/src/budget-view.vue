@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { parseCSV, aggregateByCategory, transactionsToCSV } from './lib/csv'
+import { parseBudgetCSV, transactionsToCSV } from './lib/csv'
 import type { Transaction } from './types'
 
 // State
@@ -118,12 +118,10 @@ const loadCSV = (file?: File) => {
 }
 
 const processCSV = (text: string) => {
-  const { data, error } = parseCSV(text)
+  const { data, categories, error } = parseBudgetCSV(text)
   csvData.value = data
+  spendingCategories.value = categories
   csvError.value = error
-  if (!error) {
-    spendingCategories.value = aggregateByCategory(data)
-  }
 }
 
 const onFileUpload = (files: File | File[] | null) => {
