@@ -1,3 +1,4 @@
+import '@mdi/font/css/materialdesignicons.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { createVuetify } from 'vuetify'
@@ -7,6 +8,9 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)
 const vuetify = createVuetify({
+  icons: {
+    defaultSet: 'mdi',
+  },
   theme: {
     defaultTheme: 'light',
   },
