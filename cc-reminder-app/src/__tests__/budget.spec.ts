@@ -36,12 +36,55 @@ describe('parseCSV', () => {
 
   it('should report an error for an invalid date format', () => {
     const { error } = parseCSV('Date,Description,Amount\nnot-a-date,Groceries,100,Food')
-    expect(error).toContain('Invalid date format')
+    expect(error).toContain('Invalid date')
+  })
+
+  it('should report an error for an impossible calendar date', () => {
+    const { error } = parseCSV('Date,Description,Amount,Category\n2026-02-31,Groceries,100,Food')
+    expect(error).toContain('Invalid date')
+  })
+
+  it('should accept a valid leap day and reject a non-leap one', () => {
+    const leap = parseCSV('Date,Description,Amount,Category\n2024-02-29,Groceries,100,Food')
+    const nonLeap = parseCSV('Date,Description,Amount,Category\n2025-02-29,Groceries,100,Food')
+
+    expect(leap.data).toHaveLength(1)
+    expect(leap.error).toBe('')
+    expect(nonLeap.data).toHaveLength(0)
+    expect(nonLeap.error).toContain('Invalid date')
   })
 
   it('should report an error for a non-numeric amount', () => {
     const { error } = parseCSV('Date,Description,Amount,Category\n2026-01-01,Groceries,abc,Food')
     expect(error).toContain('Invalid amount')
+  })
+
+  it('should reject amounts with trailing characters', () => {
+    const { data, error } = parseCSV('Date,Description,Amount,Category\n2026-01-01,Groceries,12abc,Food')
+    expect(data).toHaveLength(0)
+    expect(error).toContain('Invalid amount')
+  })
+
+  it('should reject thousands separators instead of truncating them', () => {
+    const { data, error } = parseCSV(
+      'Date,Description,Amount,Category\n2026-01-01,Groceries,"1,234.56",Food',
+    )
+    expect(data).toHaveLength(0)
+    expect(error).toContain('Invalid amount')
+  })
+
+  it('should reject an empty amount', () => {
+    const { data, error } = parseCSV('Date,Description,Amount,Category\n2026-01-01,Groceries,,Food')
+    expect(data).toHaveLength(0)
+    expect(error).toContain('Invalid amount')
+  })
+
+  it('should accept negative and decimal amounts', () => {
+    const { data, error } = parseCSV(
+      'Date,Description,Amount,Category\n2026-01-01,Refund,-45.00,Income\n2026-01-02,Snack,.99,Food',
+    )
+    expect(error).toBe('')
+    expect(data.map((row) => row.amount)).toEqual([-45, 0.99])
   })
 
   it('should return empty data with no error for empty text', () => {
@@ -164,7 +207,7 @@ describe('parseBudgetCSV', () => {
 2026-01-01,Groceries,150.50,Food
 not-a-date,Broken,10.00,Other`)
 
-    expect(error).toContain('Invalid date format')
+    expect(error).toContain('Invalid date')
     expect(data).toHaveLength(1)
     expect(categories).toEqual({ Food: 150.5 })
   })
