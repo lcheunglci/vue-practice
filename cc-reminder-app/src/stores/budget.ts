@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { Transaction } from '../types'
-import { aggregateByCategory, parseCSV } from '../lib/csv'
+import { aggregateByCategory, parseCSV, summarizeErrors } from '../lib/csv'
 
 /** Storage key for the persisted budget statement. */
 export const BUDGET_STORAGE_KEY = 'cc-budget'
@@ -10,7 +10,8 @@ export const useBudgetStore = defineStore(
   'budget',
   () => {
     const transactions = ref<Transaction[]>([])
-    const csvError = ref('')
+    const csvErrors = ref<string[]>([])
+    const csvError = computed(() => summarizeErrors(csvErrors.value))
 
     // Derived from the same transaction list so the table and summary can
     // never disagree, even when some CSV rows were skipped.
@@ -25,21 +26,22 @@ export const useBudgetStore = defineStore(
 
     /**
      * Replace the current statement with the result of parsing CSV text.
-     * Valid rows are kept and the last validation error is reported.
+     * Valid rows are kept and every skipped row is reported.
      */
     function loadFromText(text: string): void {
-      const { data, error } = parseCSV(text)
+      const { data, errors } = parseCSV(text)
       transactions.value = data
-      csvError.value = error
+      csvErrors.value = errors
     }
 
     function clear(): void {
       transactions.value = []
-      csvError.value = ''
+      csvErrors.value = []
     }
 
     return {
       transactions,
+      csvErrors,
       csvError,
       spendingCategories,
       totalSpending,

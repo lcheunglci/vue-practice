@@ -41,9 +41,26 @@ describe('Budget store', () => {
 2026-01-01,Groceries,150.50,Food
 not-a-date,Broken,10.00,Other`)
 
-    expect(store.csvError).toContain('Invalid date')
+    expect(store.csvErrors).toHaveLength(1)
+    expect(store.csvErrors[0]).toContain('Invalid date')
+    expect(store.csvError).toBe('1 row was skipped')
     expect(store.transactions).toHaveLength(1)
     expect(store.spendingCategories).toEqual({ Food: 150.5 })
+  })
+
+  it('reports every skipped row and summarizes the count', () => {
+    createTestPinia()
+    const store = useBudgetStore()
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+not-a-date,Broken,10.00,Other
+2026-01-03,Broken amount,abc,Other
+2026-01-04,Too,few`)
+
+    expect(store.transactions).toHaveLength(1)
+    expect(store.csvErrors).toHaveLength(3)
+    expect(store.csvError).toBe('3 rows were skipped')
   })
 
   it('persists only the transaction array under the budget key', () => {

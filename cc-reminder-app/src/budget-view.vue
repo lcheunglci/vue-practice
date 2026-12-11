@@ -6,8 +6,14 @@ import { useBudgetStore } from './stores/budget'
 
 // Budget store (persisted to localStorage via pinia-plugin-persistedstate)
 const budgetStore = useBudgetStore()
-const { transactions: csvData, csvError, totalSpending, categoryCount, spendingEntries } =
-  storeToRefs(budgetStore)
+const {
+  transactions: csvData,
+  csvErrors,
+  csvError,
+  totalSpending,
+  categoryCount,
+  spendingEntries,
+} = storeToRefs(budgetStore)
 
 // Sample CSV data for demonstration
 const sampleData = `Date,Description,Amount,Category
@@ -185,9 +191,17 @@ const downloadCSV = () => {
           </v-card>
         </div>
         
-        <div v-if="csvError" class="text-error mt-4 text-center">
-          CSV Error: {{ csvError }}
-        </div>
+        <v-alert
+          v-if="csvErrors.length > 0"
+          type="warning"
+          variant="tonal"
+          class="mt-4"
+        >
+          <div class="font-weight-medium">CSV import: {{ csvError }}</div>
+          <ul class="mt-2">
+            <li v-for="issue in csvErrors" :key="issue">{{ issue }}</li>
+          </ul>
+        </v-alert>
         
         <v-card class="mt-6">
           <v-card-title>Spending Categories</v-card-title>
