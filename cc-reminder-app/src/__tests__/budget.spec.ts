@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseCSV, aggregateByCategory, parseBudgetCSV, transactionsToCSV } from '../lib/csv'
+import { parseCSV, aggregateByCategory, transactionsToCSV } from '../lib/csv'
 
 describe('parseCSV', () => {
   it('should parse sample data into transactions', () => {
@@ -188,28 +188,6 @@ describe('aggregateByCategory', () => {
 
   it('should return an empty object for no data', () => {
     expect(aggregateByCategory([])).toEqual({})
-  })
-})
-
-describe('parseBudgetCSV', () => {
-  it('should derive category totals from the same rows as the table', () => {
-    const { data, categories, error } = parseBudgetCSV(`Date,Description,Amount,Category
-2026-01-01,Groceries,150.50,Food
-2026-01-05,Utilities,89.99,Utilities`)
-
-    expect(error).toBe('')
-    expect(data).toHaveLength(2)
-    expect(categories).toEqual({ Food: 150.5, Utilities: 89.99 })
-  })
-
-  it('should still derive totals from valid rows when another row is invalid', () => {
-    const { data, categories, error } = parseBudgetCSV(`Date,Description,Amount,Category
-2026-01-01,Groceries,150.50,Food
-not-a-date,Broken,10.00,Other`)
-
-    expect(error).toContain('Invalid date')
-    expect(data).toHaveLength(1)
-    expect(categories).toEqual({ Food: 150.5 })
   })
 })
 

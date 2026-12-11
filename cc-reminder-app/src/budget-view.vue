@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { parseBudgetCSV, transactionsToCSV } from './lib/csv'
-import type { Transaction } from './types'
+import { onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { transactionsToCSV } from './lib/csv'
+import { useBudgetStore } from './stores/budget'
 
-// State
-const csvData = ref<Transaction[]>([])
-const spendingCategories = ref<Record<string, number>>({})
-const csvError = ref('')
+// Budget store (persisted to localStorage via pinia-plugin-persistedstate)
+const budgetStore = useBudgetStore()
+const { transactions: csvData, csvError, totalSpending, categoryCount, spendingEntries } =
+  storeToRefs(budgetStore)
 
 // Sample CSV data for demonstration
 const sampleData = `Date,Description,Amount,Category
@@ -94,34 +95,18 @@ const sampleData = `Date,Description,Amount,Category
 2026-12-31,Other,75.00,Other
 `
 
-// Derived values for template
-const totalSpending = computed(() => Object.values(spendingCategories.value).reduce((sum, v) => sum + v, 0))
-const categoryCount = computed(() => Object.keys(spendingCategories.value).length)
-const spendingEntries = computed(() => Object.entries(spendingCategories.value) as [string, number][])
-
 // Process and load CSV data
 const loadCSV = (file?: File) => {
-  csvError.value = ''
   if (file) {
     const reader = new FileReader()
-    reader.onload = (e) => {
-      const text = e.target?.result as string
-      processCSV(text)
+    reader.onload = (event) => {
+      budgetStore.loadFromText(String(event.target?.result ?? ''))
     }
     reader.readAsText(file)
     return
   }
-  
-  setTimeout(() => {
-    processCSV(sampleData)
-  }, 500)
-}
 
-const processCSV = (text: string) => {
-  const { data, categories, error } = parseBudgetCSV(text)
-  csvData.value = data
-  spendingCategories.value = categories
-  csvError.value = error
+  budgetStore.loadFromText(sampleData)
 }
 
 const onFileUpload = (files: File | File[] | null) => {
@@ -131,9 +116,11 @@ const onFileUpload = (files: File | File[] | null) => {
   }
 }
 
-// Load data on mount
+// Load data on mount, but keep the persisted statement across reloads.
 onMounted(() => {
-  loadCSV()
+  if (budgetStore.transactions.length === 0) {
+    loadCSV()
+  }
 })
 
 // Methods

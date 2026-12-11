@@ -8,10 +8,6 @@ export interface ParseResult {
   error: string
 }
 
-export interface BudgetParseResult extends ParseResult {
-  categories: Record<string, number>
-}
-
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
 const AMOUNT_REGEX = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
 const MIN_COLUMNS = 3
@@ -126,13 +122,4 @@ export function aggregateByCategory(data: Transaction[]): Record<string, number>
     }
   }
   return totals
-}
-
-/**
- * Parse CSV text and derive category totals from the same parsed rows.
- * Keeps the table and summary consistent even when some rows are skipped.
- */
-export function parseBudgetCSV(text: string): BudgetParseResult {
-  const { data, error } = parseCSV(text)
-  return { data, categories: aggregateByCategory(data), error }
 }

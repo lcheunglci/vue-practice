@@ -1,19 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { createApp } from 'vue'
-import { createPinia, setActivePinia } from 'pinia'
-import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import type { Reminder } from '../types'
 import { REMINDER_STORAGE_KEY, useReminderStore } from '../stores/reminder'
-
-/** Create a Pinia instance with the persistence plugin installed and active. */
-function createTestPinia() {
-  const pinia = createPinia()
-  pinia.use(piniaPluginPersistedstate)
-  // Pinia only applies queued plugins once it is installed on an app.
-  createApp({}).use(pinia)
-  setActivePinia(pinia)
-  return pinia
-}
+import { createTestPinia } from './helpers'
 
 // Helper function to create a reminder with a date-only value.
 function createReminder(date: string, description: string): Reminder {
