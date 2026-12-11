@@ -1,9 +1,12 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import type { Reminder } from '../types'
 
 /** Number of days ahead that count as "upcoming". */
 const UPCOMING_WINDOW_DAYS = 7
+
+/** How often to check whether the local calendar day has changed. */
+const TODAY_CHECK_INTERVAL_MS = 60_000
 
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
@@ -36,22 +39,59 @@ export const useReminderStore = defineStore(
   'reminders',
   () => {
     const reminders = ref<Reminder[]>([])
+    const today = ref(toDateKey(new Date()))
+
+    /** Re-read the local calendar day so getters react across midnight. */
+    function refreshToday(): void {
+      const current = toDateKey(new Date())
+      if (current !== today.value) {
+        today.value = current
+      }
+    }
+
+    const todayTimer =
+      typeof window === 'undefined'
+        ? undefined
+        : setInterval(refreshToday, TODAY_CHECK_INTERVAL_MS)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshToday()
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', refreshToday)
+    }
+
+    onScopeDispose(() => {
+      if (todayTimer !== undefined) {
+        clearInterval(todayTimer)
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', refreshToday)
+      }
+    })
 
     const upcomingReminders = computed(() => {
-      const today = toDateKey(new Date())
-      const nextWeekDate = new Date()
+      const nextWeekDate = new Date(`${today.value}T00:00:00`)
       nextWeekDate.setDate(nextWeekDate.getDate() + UPCOMING_WINDOW_DAYS)
       const nextWeek = toDateKey(nextWeekDate)
 
       return reminders.value
-        .filter((reminder) => reminder.date >= today && reminder.date <= nextWeek)
+        .filter((reminder) => reminder.date >= today.value && reminder.date <= nextWeek)
         .sort((a, b) => a.date.localeCompare(b.date))
     })
 
     const overdueReminders = computed(() => {
-      const today = toDateKey(new Date())
       return reminders.value
-        .filter((reminder) => reminder.date < today)
+        .filter((reminder) => reminder.date < today.value)
         .sort((a, b) => a.date.localeCompare(b.date))
     })
 
@@ -82,6 +122,7 @@ export const useReminderStore = defineStore(
       addReminder,
       deleteReminder,
       clearReminders,
+      refreshToday,
     }
   },
   {

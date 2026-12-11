@@ -158,6 +158,33 @@ describe('Reminder store', () => {
     ])
   })
 
+  it('reclassifies reminders when the calendar day changes', () => {
+    createTestPinia()
+    const store = useReminderStore()
+
+    store.addReminder('Due today', '2026-01-15')
+    expect(store.upcomingReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
+    expect(store.overdueReminders).toHaveLength(0)
+
+    vi.setSystemTime(new Date('2026-01-16T00:01:00'))
+    store.refreshToday()
+
+    expect(store.upcomingReminders).toHaveLength(0)
+    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
+  })
+
+  it('refreshes the calendar day automatically while the app stays open', () => {
+    createTestPinia()
+    const store = useReminderStore()
+
+    store.addReminder('Due today', '2026-01-15')
+
+    vi.setSystemTime(new Date('2026-01-16T00:01:00'))
+    vi.advanceTimersByTime(60_000)
+
+    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
+  })
+
   it('persists only the reminders array under the legacy key', () => {
     createTestPinia()
     const store = useReminderStore()
