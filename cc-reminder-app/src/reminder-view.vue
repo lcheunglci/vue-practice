@@ -3,11 +3,11 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { VMenu, VBtn, VIcon, VTextField, VCard, VCardTitle, VCardText, VCardActions, VList, VListItem, VListItemTitle, VListItemSubtitle, VDivider, VAlert } from 'vuetify/components'
 import { useReminderStore } from './stores/reminder'
+import { toDateKey } from './lib/date'
 
 // State
 const showReminderModal = ref(false)
-const selectedDate = ref(new Date())
-const selectedDateStr = ref(new Date().toISOString().split('T')[0])
+const selectedDateStr = ref(toDateKey(new Date()))
 const reminderDescription = ref('')
 const formError = ref('')
 
@@ -19,8 +19,7 @@ const { upcomingReminders, overdueReminders } = storeToRefs(reminderStore)
 const openReminderModal = () => {
   showReminderModal.value = true
   // Reset form
-  selectedDate.value = new Date()
-  selectedDateStr.value = new Date().toISOString().split('T')[0]
+  selectedDateStr.value = toDateKey(new Date())
   reminderDescription.value = ''
   formError.value = ''
 }
