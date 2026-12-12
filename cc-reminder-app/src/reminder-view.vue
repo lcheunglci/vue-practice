@@ -58,7 +58,9 @@ const formatDate = (dateString: string) => {
 
 // Keyboard shortcuts: Ctrl+N to add reminder, Escape to close modal
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.ctrlKey && e.key === 'n') {
+  if (e.ctrlKey && e.key.toLowerCase() === 'n') {
+    // Stop the browser's own Ctrl+N (new window) from firing too.
+    e.preventDefault()
     openReminderModal()
   } else if (e.key === 'Escape' && showReminderModal.value) {
     closeReminderModal()
