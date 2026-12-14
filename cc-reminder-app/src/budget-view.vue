@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
-import { transactionsToCSV } from './lib/csv'
+import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv'
 import { useBudgetStore } from './stores/budget'
 
 // Budget store (persisted to localStorage via pinia-plugin-persistedstate)
@@ -267,7 +267,7 @@ const downloadCSV = () => {
                 ${{ Math.abs(row.amount).toFixed(2) }}
               </td>
               <td>
-                <v-chip size="small">{{ row.category }}</v-chip>
+                <v-chip size="small">{{ row.category || UNCATEGORIZED_CATEGORY }}</v-chip>
               </td>
             </tr>
           </tbody>

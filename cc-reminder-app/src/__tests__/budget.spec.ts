@@ -208,10 +208,22 @@ describe('aggregateByCategory', () => {
     expect(totals.Utilities).toBeCloseTo(89.99)
   })
 
-  it('should ignore rows without a category', () => {
+  it('should bucket rows without a category under Uncategorized', () => {
     const { data } = parseCSV('Date,Description,Amount,Category\n2026-01-01,Groceries,150.50,')
     const totals = aggregateByCategory(data)
-    expect(Object.keys(totals)).toHaveLength(0)
+    expect(totals).toEqual({ Uncategorized: 150.5 })
+  })
+
+  it('should keep category totals equal to the sum of all amounts', () => {
+    const { data } = parseCSV(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-02,Mystery,25.00,
+2026-01-03,Snack,4.50,Dining`)
+    const totals = aggregateByCategory(data)
+
+    const categorizedTotal = Object.values(totals).reduce((sum, amount) => sum + amount, 0)
+    const transactionsTotal = data.reduce((sum, row) => sum + row.amount, 0)
+    expect(categorizedTotal).toBeCloseTo(transactionsTotal)
   })
 
   it('should return an empty object for no data', () => {

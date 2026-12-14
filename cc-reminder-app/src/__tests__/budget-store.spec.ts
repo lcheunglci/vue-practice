@@ -101,6 +101,19 @@ not-a-date,Broken,10.00,Other
     expect(store.totalSpending).toBe(150.5)
   })
 
+  it('buckets transactions without a category and keeps totals in sync', () => {
+    createTestPinia()
+    const store = useBudgetStore()
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-02,Mystery,25.00,`)
+
+    expect(store.spendingCategories).toEqual({ Food: 150.5, Uncategorized: 25 })
+    expect(store.totalSpending).toBe(175.5)
+    expect(store.categoryCount).toBe(2)
+  })
+
   it('clears transactions and errors', () => {
     createTestPinia()
     const store = useBudgetStore()

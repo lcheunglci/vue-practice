@@ -120,13 +120,17 @@ export function transactionsToCSV(data: Transaction[]): string {
   )
 }
 
+/** Label used for transactions that have no category. */
+export const UNCATEGORIZED_CATEGORY = 'Uncategorized'
+
 /** Aggregate transaction amounts by category. */
 export function aggregateByCategory(data: Transaction[]): Record<string, number> {
   const totals: Record<string, number> = {}
   for (const row of data) {
-    if (row.category) {
-      totals[row.category] = (totals[row.category] || 0) + row.amount
-    }
+    // Bucket blank categories instead of dropping them, so the category
+    // totals always add up to the sum of every transaction amount.
+    const category = row.category?.trim() || UNCATEGORIZED_CATEGORY
+    totals[category] = (totals[category] || 0) + row.amount
   }
   return totals
 }
