@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv'
 import { useBudgetStore } from './stores/budget'
@@ -14,6 +14,8 @@ const {
   categoryCount,
   spendingEntries,
 } = storeToRefs(budgetStore)
+
+const showClearDialog = ref(false)
 
 // Sample CSV data for demonstration
 const sampleData = `Date,Description,Amount,Category
@@ -122,13 +124,6 @@ const onFileUpload = (files: File | File[] | null) => {
   }
 }
 
-// Load data on mount, but keep the persisted statement across reloads.
-onMounted(() => {
-  if (budgetStore.transactions.length === 0) {
-    loadCSV()
-  }
-})
-
 // Methods
 const downloadCSV = () => {
   if (csvData.value.length === 0) return
@@ -143,6 +138,11 @@ const downloadCSV = () => {
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+}
+
+const clearStatement = () => {
+  budgetStore.clear()
+  showClearDialog.value = false
 }
 </script>
 
@@ -174,23 +174,60 @@ const downloadCSV = () => {
           </v-card>
         </div>
         
-        <div class="mt-6">
-          <v-card variant="outlined" class="pa-4 text-center">
-            <h3 class="text-h6 mb-4">Spending by Category</h3>
-            <div class="d-flex flex-wrap justify-center gap-3">
-              <v-chip
-                v-for="[category, amount] in spendingEntries"
-                :key="category"
-                color="primary"
-                variant="outlined"
-                class="ma-1"
-              >
-                {{ category }}: ${{ amount.toFixed(2) }}
-              </v-chip>
-            </div>
+        <v-card v-if="csvData.length === 0" variant="outlined" class="mt-6 pa-4 text-center">
+          <h3 class="text-h6 mb-2">No statement loaded</h3>
+          <p class="text-body-2 text-grey-darken-1 mb-4">
+            Upload a CSV below to see your spending, or try the sample data.
+          </p>
+          <v-btn color="secondary" @click="loadCSV()">
+            <v-icon start>mdi-file-document-outline</v-icon>
+            Load sample data
+          </v-btn>
+        </v-card>
+
+        <template v-else>
+          <div class="mt-6">
+            <v-card variant="outlined" class="pa-4 text-center">
+              <h3 class="text-h6 mb-4">Spending by Category</h3>
+              <div class="d-flex flex-wrap justify-center gap-3">
+                <v-chip
+                  v-for="[category, amount] in spendingEntries"
+                  :key="category"
+                  color="primary"
+                  variant="outlined"
+                  class="ma-1"
+                >
+                  {{ category }}: ${{ amount.toFixed(2) }}
+                </v-chip>
+              </div>
+            </v-card>
+          </div>
+
+          <v-card class="mt-6">
+            <v-card-title>Spending Categories</v-card-title>
+            <v-card-text>
+              <v-list>
+                <v-list-item v-for="[category, amount] in spendingEntries" :key="category">
+                  <v-list-item-title>{{ category }}</v-list-item-title>
+                  <v-list-item-subtitle>
+                    ${{ amount.toFixed(2) }} ({{
+                      ((amount / (totalSpending || 1)) * 100).toFixed(1)
+                    }}%)
+                  </v-list-item-subtitle>
+                </v-list-item>
+              </v-list>
+            </v-card-text>
+            <v-card-actions>
+              <v-btn color="primary" @click="downloadCSV()">Download CSV</v-btn>
+              <v-btn color="secondary" @click="loadCSV()">Load sample data</v-btn>
+              <v-spacer />
+              <v-btn color="error" variant="text" @click="showClearDialog = true">
+                Clear statement
+              </v-btn>
+            </v-card-actions>
           </v-card>
-        </div>
-        
+        </template>
+
         <v-alert
           v-if="csvErrors.length > 0"
           type="warning"
@@ -202,30 +239,6 @@ const downloadCSV = () => {
             <li v-for="issue in csvErrors" :key="issue">{{ issue }}</li>
           </ul>
         </v-alert>
-        
-        <v-card class="mt-6">
-          <v-card-title>Spending Categories</v-card-title>
-          <v-card-text>
-            <v-list>
-              <v-list-item
-                v-for="[category, amount] in spendingEntries"
-                :key="category"
-              >
-                <v-list-item-title>{{ category }}</v-list-item-title>
-                <v-list-item-subtitle>
-                  ${{ amount.toFixed(2) }} ({{
-                    ((amount / (totalSpending || 1)) * 100).toFixed(1)
-                  }}%)
-                </v-list-item-subtitle>
-              </v-list-item>
-            </v-list>
-          </v-card-text>
-          <v-card-actions>
-            <v-btn color="primary" @click="downloadCSV()">Download CSV</v-btn>
-            <v-spacer />
-            <v-btn color="secondary" @click="loadCSV()">Load Sample</v-btn>
-          </v-card-actions>
-        </v-card>
       </v-card-text>
     </v-card>
     
@@ -244,7 +257,7 @@ const downloadCSV = () => {
       </v-card-text>
     </v-card>
     
-    <v-card class="mt-6">
+    <v-card v-if="csvData.length > 0" class="mt-6">
       <v-card-title>Spending Breakdown by Date</v-card-title>
       <v-card-text>
         <v-table density="compact">
@@ -274,5 +287,22 @@ const downloadCSV = () => {
         </v-table>
       </v-card-text>
     </v-card>
+
+    <v-dialog v-model="showClearDialog" max-width="420">
+      <v-card>
+        <v-card-title>Clear statement?</v-card-title>
+        <v-card-text>
+          This removes {{ csvData.length }} loaded transaction{{
+            csvData.length === 1 ? '' : 's'
+          }}
+          and their totals. This cannot be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="showClearDialog = false">Cancel</v-btn>
+          <v-btn color="error" @click="clearStatement">Clear</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
