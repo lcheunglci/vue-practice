@@ -25,7 +25,11 @@ function normalizeDate(value: string): string {
 }
 
 function normalizeReminder(reminder: Reminder): Reminder {
-  return { ...reminder, date: normalizeDate(reminder.date) }
+  return {
+    ...reminder,
+    date: normalizeDate(reminder.date),
+    completedAt: reminder.completedAt ?? null,
+  }
 }
 
 export const useReminderStore = defineStore(
@@ -72,20 +76,30 @@ export const useReminderStore = defineStore(
       }
     })
 
+    const openReminders = computed(() =>
+      reminders.value.filter((reminder) => !reminder.completedAt),
+    )
+
     const upcomingReminders = computed(() => {
       const nextWeekDate = new Date(`${today.value}T00:00:00`)
       nextWeekDate.setDate(nextWeekDate.getDate() + UPCOMING_WINDOW_DAYS)
       const nextWeek = toDateKey(nextWeekDate)
 
-      return reminders.value
+      return openReminders.value
         .filter((reminder) => reminder.date >= today.value && reminder.date <= nextWeek)
         .sort((a, b) => a.date.localeCompare(b.date))
     })
 
     const overdueReminders = computed(() => {
-      return reminders.value
+      return openReminders.value
         .filter((reminder) => reminder.date < today.value)
         .sort((a, b) => a.date.localeCompare(b.date))
+    })
+
+    const completedReminders = computed(() => {
+      return reminders.value
+        .filter((reminder) => reminder.completedAt)
+        .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
     })
 
     /** Create and store a reminder for the given due date (YYYY-MM-DD). */
@@ -95,9 +109,24 @@ export const useReminderStore = defineStore(
         date: normalizeDate(dueDate),
         description: description.trim(),
         createdAt: new Date().toISOString(),
+        completedAt: null,
       }
       reminders.value.push(reminder)
       return reminder
+    }
+
+    function completeReminder(id: string): void {
+      const reminder = reminders.value.find((item) => item.id === id)
+      if (reminder && !reminder.completedAt) {
+        reminder.completedAt = new Date().toISOString()
+      }
+    }
+
+    function reopenReminder(id: string): void {
+      const reminder = reminders.value.find((item) => item.id === id)
+      if (reminder) {
+        reminder.completedAt = null
+      }
     }
 
     function deleteReminder(id: string): void {
@@ -112,7 +141,10 @@ export const useReminderStore = defineStore(
       reminders,
       upcomingReminders,
       overdueReminders,
+      completedReminders,
       addReminder,
+      completeReminder,
+      reopenReminder,
       deleteReminder,
       clearReminders,
       refreshToday,

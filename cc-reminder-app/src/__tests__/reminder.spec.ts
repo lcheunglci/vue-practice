@@ -9,7 +9,8 @@ function createReminder(date: string, description: string): Reminder {
     id: Date.now().toString() + Math.random().toString(36).slice(2),
     date,
     description,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    completedAt: null,
   }
 }
 
@@ -173,6 +174,45 @@ describe('Reminder store', () => {
     expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
   })
 
+  it('moves a completed reminder out of the open lists', () => {
+    createTestPinia()
+    const store = useReminderStore()
+    const reminder = store.addReminder('Pay card', '2026-01-16')
+
+    store.completeReminder(reminder.id)
+
+    expect(store.upcomingReminders).toHaveLength(0)
+    expect(store.overdueReminders).toHaveLength(0)
+    expect(store.completedReminders.map((item) => item.description)).toEqual(['Pay card'])
+    expect(store.completedReminders[0]!.completedAt).toBeTruthy()
+  })
+
+  it('reopens a completed reminder', () => {
+    createTestPinia()
+    const store = useReminderStore()
+    const reminder = store.addReminder('Pay card', '2026-01-16')
+
+    store.completeReminder(reminder.id)
+    store.reopenReminder(reminder.id)
+
+    expect(store.completedReminders).toHaveLength(0)
+    expect(store.upcomingReminders.map((item) => item.description)).toEqual(['Pay card'])
+    expect(store.reminders[0]!.completedAt).toBeNull()
+  })
+
+  it('sorts completed reminders newest first', () => {
+    createTestPinia()
+    const store = useReminderStore()
+    const first = store.addReminder('First', '2026-01-16')
+    const second = store.addReminder('Second', '2026-01-17')
+
+    store.completeReminder(first.id)
+    vi.setSystemTime(new Date('2026-01-15T13:00:00'))
+    store.completeReminder(second.id)
+
+    expect(store.completedReminders.map((item) => item.description)).toEqual(['Second', 'First'])
+  })
+
   it('persists only the reminders array under the legacy key', () => {
     createTestPinia()
     const store = useReminderStore()
@@ -229,5 +269,6 @@ describe('Reminder store', () => {
     const store = useReminderStore()
 
     expect(store.reminders[0]!.date).toBe('2026-01-20')
+    expect(store.reminders[0]!.completedAt).toBeNull()
   })
 })

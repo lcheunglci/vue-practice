@@ -12,7 +12,7 @@ const formError = ref('')
 
 // Reminder store (persisted to localStorage via pinia-plugin-persistedstate)
 const reminderStore = useReminderStore()
-const { upcomingReminders, overdueReminders } = storeToRefs(reminderStore)
+const { upcomingReminders, overdueReminders, completedReminders } = storeToRefs(reminderStore)
 
 // Methods
 const openReminderModal = () => {
@@ -48,12 +48,22 @@ const deleteReminder = (id: string) => {
   reminderStore.deleteReminder(id)
 }
 
+const completeReminder = (id: string) => {
+  reminderStore.completeReminder(id)
+}
+
+const reopenReminder = (id: string) => {
+  reminderStore.reopenReminder(id)
+}
+
 const formatDate = (dateString: string) => {
   const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
   // Parse as a local calendar date so YYYY-MM-DD doesn't shift a day in
   // negative UTC offsets.
   return new Date(`${dateString.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, options)
 }
+
+const formatCompletedAt = (value: string) => formatDate(toDateKey(new Date(value)))
 
 // Keyboard shortcuts: Ctrl+N to add reminder, Escape to close modal
 const handleKeyDown = (e: KeyboardEvent) => {
@@ -94,6 +104,9 @@ onBeforeUnmount(() => {
               {{ formatDate(reminder.date) }}
             </v-list-item-subtitle>
             <template #append>
+              <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
+                <v-icon>mdi-check</v-icon>
+              </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
                 <v-icon>mdi-delete</v-icon>
               </v-btn>
@@ -114,6 +127,9 @@ onBeforeUnmount(() => {
               {{ formatDate(reminder.date) }}
             </v-list-item-subtitle>
             <template #append>
+              <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
+                <v-icon>mdi-check</v-icon>
+              </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
                 <v-icon>mdi-delete</v-icon>
               </v-btn>
@@ -121,6 +137,33 @@ onBeforeUnmount(() => {
           </v-list-item>
         </v-list>
         <v-alert v-else type="warning" variant="tonal">No overdue reminders</v-alert>
+      </v-card-text>
+    </v-card>
+
+    <v-card v-if="completedReminders.length" class="mb-6">
+      <v-card-title>Completed Reminders ({{ completedReminders.length }})</v-card-title>
+      <v-card-text>
+        <v-list>
+          <v-list-item v-for="reminder in completedReminders" :key="reminder.id">
+            <v-list-item-title class="text-medium-emphasis">
+              <s>{{ reminder.description }}</s>
+            </v-list-item-title>
+            <v-list-item-subtitle>
+              Due {{ formatDate(reminder.date) }}
+              <template v-if="reminder.completedAt">
+                · Completed {{ formatCompletedAt(reminder.completedAt) }}
+              </template>
+            </v-list-item-subtitle>
+            <template #append>
+              <v-btn icon aria-label="Reopen reminder" @click="reopenReminder(reminder.id)">
+                <v-icon>mdi-undo</v-icon>
+              </v-btn>
+              <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
+                <v-icon>mdi-delete</v-icon>
+              </v-btn>
+            </template>
+          </v-list-item>
+        </v-list>
       </v-card-text>
     </v-card>
 

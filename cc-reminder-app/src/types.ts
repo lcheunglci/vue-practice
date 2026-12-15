@@ -8,6 +8,8 @@ export interface Reminder {
   description: string
   /** ISO 8601 date-time string for when the reminder was created. */
   createdAt: string
+  /** ISO 8601 date-time string for when it was completed, or null if open. */
+  completedAt: string | null
 }
 
 /** A single parsed bank-statement row. */
