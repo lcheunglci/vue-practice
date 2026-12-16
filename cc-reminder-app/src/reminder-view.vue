@@ -1,92 +1,92 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useReminderStore } from './stores/reminder'
-import { toDateKey } from './lib/date'
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useReminderStore } from './stores/reminder';
+import { toDateKey } from './lib/date';
 
 // State
-const showReminderModal = ref(false)
-const selectedDateStr = ref(toDateKey(new Date()))
-const reminderDescription = ref('')
-const formError = ref('')
+const showReminderModal = ref(false);
+const selectedDateStr = ref(toDateKey(new Date()));
+const reminderDescription = ref('');
+const formError = ref('');
 
 // Reminder store (persisted to localStorage via pinia-plugin-persistedstate)
-const reminderStore = useReminderStore()
-const { upcomingReminders, overdueReminders, completedReminders } = storeToRefs(reminderStore)
+const reminderStore = useReminderStore();
+const { upcomingReminders, overdueReminders, completedReminders } = storeToRefs(reminderStore);
 
 // Methods
 const openReminderModal = () => {
-  showReminderModal.value = true
+  showReminderModal.value = true;
   // Reset form
-  selectedDateStr.value = toDateKey(new Date())
-  reminderDescription.value = ''
-  formError.value = ''
-}
+  selectedDateStr.value = toDateKey(new Date());
+  reminderDescription.value = '';
+  formError.value = '';
+};
 
 const closeReminderModal = () => {
-  showReminderModal.value = false
-}
+  showReminderModal.value = false;
+};
 
 const addReminder = () => {
-  const description = reminderDescription.value.trim()
+  const description = reminderDescription.value.trim();
 
   if (!description) {
-    formError.value = 'Please enter a reminder description.'
-    return
+    formError.value = 'Please enter a reminder description.';
+    return;
   }
 
   if (!selectedDateStr.value) {
-    formError.value = 'Please select a due date.'
-    return
+    formError.value = 'Please select a due date.';
+    return;
   }
 
-  reminderStore.addReminder(description, selectedDateStr.value)
-  closeReminderModal()
-}
+  reminderStore.addReminder(description, selectedDateStr.value);
+  closeReminderModal();
+};
 
 const deleteReminder = (id: string) => {
-  reminderStore.deleteReminder(id)
-}
+  reminderStore.deleteReminder(id);
+};
 
 const completeReminder = (id: string) => {
-  reminderStore.completeReminder(id)
-}
+  reminderStore.completeReminder(id);
+};
 
 const reopenReminder = (id: string) => {
-  reminderStore.reopenReminder(id)
-}
+  reminderStore.reopenReminder(id);
+};
 
 const formatDate = (dateString: string) => {
   const options: Intl.DateTimeFormatOptions = {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-  }
+  };
   // Parse as a local calendar date so YYYY-MM-DD doesn't shift a day in
   // negative UTC offsets.
-  return new Date(`${dateString.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, options)
-}
+  return new Date(`${dateString.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, options);
+};
 
-const formatCompletedAt = (value: string) => formatDate(toDateKey(new Date(value)))
+const formatCompletedAt = (value: string) => formatDate(toDateKey(new Date(value)));
 
 // Keyboard shortcuts: Ctrl+N to add reminder, Escape to close modal
 const handleKeyDown = (e: KeyboardEvent) => {
   if (e.ctrlKey && e.key.toLowerCase() === 'n') {
     // Stop the browser's own Ctrl+N (new window) from firing too.
-    e.preventDefault()
-    openReminderModal()
+    e.preventDefault();
+    openReminderModal();
   } else if (e.key === 'Escape' && showReminderModal.value) {
-    closeReminderModal()
+    closeReminderModal();
   }
-}
+};
 
 onMounted(() => {
-  document.addEventListener('keydown', handleKeyDown)
-})
+  document.addEventListener('keydown', handleKeyDown);
+});
 
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleKeyDown)
-})
+  document.removeEventListener('keydown', handleKeyDown);
+});
 </script>
 
 <template>

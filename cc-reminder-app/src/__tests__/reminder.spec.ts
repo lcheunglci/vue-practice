@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import type { Reminder } from '../types'
-import { REMINDER_STORAGE_KEY, useReminderStore } from '../stores/reminder'
-import { createTestPinia } from './helpers'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { Reminder } from '../types';
+import { REMINDER_STORAGE_KEY, useReminderStore } from '../stores/reminder';
+import { createTestPinia } from './helpers';
 
 // Helper function to create a reminder with a date-only value.
 function createReminder(date: string, description: string): Reminder {
@@ -11,20 +11,20 @@ function createReminder(date: string, description: string): Reminder {
     description,
     createdAt: new Date().toISOString(),
     completedAt: null,
-  }
+  };
 }
 
 describe('Reminder logic', () => {
   beforeEach(() => {
-    localStorage.clear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-01-15T12:00:00'))
-  })
+    localStorage.clear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-15T12:00:00'));
+  });
 
   afterEach(() => {
-    vi.useRealTimers()
-    localStorage.clear()
-  })
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   it('should filter upcoming reminders (next 7 days)', () => {
     const reminders = [
@@ -32,231 +32,231 @@ describe('Reminder logic', () => {
       createReminder('2026-01-20', 'In 5 days'),
       createReminder('2026-01-25', 'In 10 days'),
       createReminder('2026-01-10', 'Past'),
-    ]
+    ];
 
-    const today = '2026-01-15'
-    const nextWeek = '2026-01-22'
+    const today = '2026-01-15';
+    const nextWeek = '2026-01-22';
 
     const upcoming = reminders
       .filter((r) => r.date >= today && r.date <= nextWeek)
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort((a, b) => a.date.localeCompare(b.date));
 
-    expect(upcoming).toHaveLength(2)
-    expect(upcoming[0]!.description).toBe('Tomorrow')
-    expect(upcoming[1]!.description).toBe('In 5 days')
-  })
+    expect(upcoming).toHaveLength(2);
+    expect(upcoming[0]!.description).toBe('Tomorrow');
+    expect(upcoming[1]!.description).toBe('In 5 days');
+  });
 
   it('should treat a reminder due today as upcoming, not overdue', () => {
     const reminders = [
       createReminder('2026-01-15', 'Today'),
       createReminder('2026-01-14', 'Yesterday'),
-    ]
+    ];
 
-    const today = '2026-01-15'
+    const today = '2026-01-15';
 
-    const upcoming = reminders.filter((r) => r.date >= today)
-    const overdue = reminders.filter((r) => r.date < today)
+    const upcoming = reminders.filter((r) => r.date >= today);
+    const overdue = reminders.filter((r) => r.date < today);
 
-    expect(upcoming.map((r) => r.description)).toEqual(['Today'])
-    expect(overdue.map((r) => r.description)).toEqual(['Yesterday'])
-  })
+    expect(upcoming.map((r) => r.description)).toEqual(['Today']);
+    expect(overdue.map((r) => r.description)).toEqual(['Yesterday']);
+  });
 
   it('should filter overdue reminders', () => {
     const reminders = [
       createReminder('2026-01-10', 'Past'),
       createReminder('2026-01-14', 'Yesterday'),
       createReminder('2026-01-16', 'Tomorrow'),
-    ]
+    ];
 
-    const today = '2026-01-15'
+    const today = '2026-01-15';
 
     const overdue = reminders
       .filter((r) => r.date < today)
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort((a, b) => a.date.localeCompare(b.date));
 
-    expect(overdue).toHaveLength(2)
-    expect(overdue[0]!.description).toBe('Past')
-    expect(overdue[1]!.description).toBe('Yesterday')
-  })
+    expect(overdue).toHaveLength(2);
+    expect(overdue[0]!.description).toBe('Past');
+    expect(overdue[1]!.description).toBe('Yesterday');
+  });
 
   it('should sort reminders by date ascending', () => {
     const reminders = [
       createReminder('2026-01-20', 'Later'),
       createReminder('2026-01-10', 'Earlier'),
       createReminder('2026-01-15', 'Middle'),
-    ]
+    ];
 
-    const sorted = reminders.sort((a, b) => a.date.localeCompare(b.date))
+    const sorted = reminders.sort((a, b) => a.date.localeCompare(b.date));
 
-    expect(sorted[0]!.description).toBe('Earlier')
-    expect(sorted[1]!.description).toBe('Middle')
-    expect(sorted[2]!.description).toBe('Later')
-  })
-})
+    expect(sorted[0]!.description).toBe('Earlier');
+    expect(sorted[1]!.description).toBe('Middle');
+    expect(sorted[2]!.description).toBe('Later');
+  });
+});
 
 describe('Reminder store', () => {
   beforeEach(() => {
-    localStorage.clear()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-01-15T12:00:00'))
-  })
+    localStorage.clear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-15T12:00:00'));
+  });
 
   afterEach(() => {
-    vi.useRealTimers()
-    localStorage.clear()
-  })
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   it('adds a trimmed reminder with a date-only due date', () => {
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    const reminder = store.addReminder('  Pay card bill  ', '2026-01-20')
+    const reminder = store.addReminder('  Pay card bill  ', '2026-01-20');
 
-    expect(store.reminders).toHaveLength(1)
-    expect(reminder.description).toBe('Pay card bill')
-    expect(reminder.id).toBeTruthy()
-    expect(reminder.date).toBe('2026-01-20')
-  })
+    expect(store.reminders).toHaveLength(1);
+    expect(reminder.description).toBe('Pay card bill');
+    expect(reminder.id).toBeTruthy();
+    expect(reminder.date).toBe('2026-01-20');
+  });
 
   it('deletes reminders by id', () => {
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    const first = store.addReminder('First', '2026-01-20')
-    store.addReminder('Second', '2026-01-21')
-    store.deleteReminder(first.id)
+    const first = store.addReminder('First', '2026-01-20');
+    store.addReminder('Second', '2026-01-21');
+    store.deleteReminder(first.id);
 
-    expect(store.reminders.map((reminder) => reminder.description)).toEqual(['Second'])
-  })
+    expect(store.reminders.map((reminder) => reminder.description)).toEqual(['Second']);
+  });
 
   it('classifies upcoming and overdue reminders by calendar day', () => {
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    store.addReminder('Past', '2026-01-10')
-    store.addReminder('Today', '2026-01-15')
-    store.addReminder('Tomorrow', '2026-01-16')
-    store.addReminder('Next week', '2026-01-22')
-    store.addReminder('Too far out', '2026-02-01')
+    store.addReminder('Past', '2026-01-10');
+    store.addReminder('Today', '2026-01-15');
+    store.addReminder('Tomorrow', '2026-01-16');
+    store.addReminder('Next week', '2026-01-22');
+    store.addReminder('Too far out', '2026-02-01');
 
-    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Past'])
+    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Past']);
     expect(store.upcomingReminders.map((reminder) => reminder.description)).toEqual([
       'Today',
       'Tomorrow',
       'Next week',
-    ])
-  })
+    ]);
+  });
 
   it('reclassifies reminders when the calendar day changes', () => {
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    store.addReminder('Due today', '2026-01-15')
-    expect(store.upcomingReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
-    expect(store.overdueReminders).toHaveLength(0)
+    store.addReminder('Due today', '2026-01-15');
+    expect(store.upcomingReminders.map((reminder) => reminder.description)).toEqual(['Due today']);
+    expect(store.overdueReminders).toHaveLength(0);
 
-    vi.setSystemTime(new Date('2026-01-16T00:01:00'))
-    store.refreshToday()
+    vi.setSystemTime(new Date('2026-01-16T00:01:00'));
+    store.refreshToday();
 
-    expect(store.upcomingReminders).toHaveLength(0)
-    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
-  })
+    expect(store.upcomingReminders).toHaveLength(0);
+    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today']);
+  });
 
   it('refreshes the calendar day automatically while the app stays open', () => {
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    store.addReminder('Due today', '2026-01-15')
+    store.addReminder('Due today', '2026-01-15');
 
-    vi.setSystemTime(new Date('2026-01-16T00:01:00'))
-    vi.advanceTimersByTime(60_000)
+    vi.setSystemTime(new Date('2026-01-16T00:01:00'));
+    vi.advanceTimersByTime(60_000);
 
-    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today'])
-  })
+    expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today']);
+  });
 
   it('moves a completed reminder out of the open lists', () => {
-    createTestPinia()
-    const store = useReminderStore()
-    const reminder = store.addReminder('Pay card', '2026-01-16')
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-16');
 
-    store.completeReminder(reminder.id)
+    store.completeReminder(reminder.id);
 
-    expect(store.upcomingReminders).toHaveLength(0)
-    expect(store.overdueReminders).toHaveLength(0)
-    expect(store.completedReminders.map((item) => item.description)).toEqual(['Pay card'])
-    expect(store.completedReminders[0]!.completedAt).toBeTruthy()
-  })
+    expect(store.upcomingReminders).toHaveLength(0);
+    expect(store.overdueReminders).toHaveLength(0);
+    expect(store.completedReminders.map((item) => item.description)).toEqual(['Pay card']);
+    expect(store.completedReminders[0]!.completedAt).toBeTruthy();
+  });
 
   it('reopens a completed reminder', () => {
-    createTestPinia()
-    const store = useReminderStore()
-    const reminder = store.addReminder('Pay card', '2026-01-16')
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-16');
 
-    store.completeReminder(reminder.id)
-    store.reopenReminder(reminder.id)
+    store.completeReminder(reminder.id);
+    store.reopenReminder(reminder.id);
 
-    expect(store.completedReminders).toHaveLength(0)
-    expect(store.upcomingReminders.map((item) => item.description)).toEqual(['Pay card'])
-    expect(store.reminders[0]!.completedAt).toBeNull()
-  })
+    expect(store.completedReminders).toHaveLength(0);
+    expect(store.upcomingReminders.map((item) => item.description)).toEqual(['Pay card']);
+    expect(store.reminders[0]!.completedAt).toBeNull();
+  });
 
   it('sorts completed reminders newest first', () => {
-    createTestPinia()
-    const store = useReminderStore()
-    const first = store.addReminder('First', '2026-01-16')
-    const second = store.addReminder('Second', '2026-01-17')
+    createTestPinia();
+    const store = useReminderStore();
+    const first = store.addReminder('First', '2026-01-16');
+    const second = store.addReminder('Second', '2026-01-17');
 
-    store.completeReminder(first.id)
-    vi.setSystemTime(new Date('2026-01-15T13:00:00'))
-    store.completeReminder(second.id)
+    store.completeReminder(first.id);
+    vi.setSystemTime(new Date('2026-01-15T13:00:00'));
+    store.completeReminder(second.id);
 
-    expect(store.completedReminders.map((item) => item.description)).toEqual(['Second', 'First'])
-  })
+    expect(store.completedReminders.map((item) => item.description)).toEqual(['Second', 'First']);
+  });
 
   it('persists only the reminders array under the legacy key', () => {
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    store.addReminder('Persist me', '2026-01-20')
-    store.$persist()
+    store.addReminder('Persist me', '2026-01-20');
+    store.$persist();
 
-    const raw = localStorage.getItem(REMINDER_STORAGE_KEY)
-    expect(raw).toBeTruthy()
+    const raw = localStorage.getItem(REMINDER_STORAGE_KEY);
+    expect(raw).toBeTruthy();
 
-    const parsed = JSON.parse(raw as string)
-    expect(Array.isArray(parsed)).toBe(true)
-    expect(parsed).toHaveLength(1)
-    expect(parsed[0].description).toBe('Persist me')
-    expect(parsed[0].date).toBe('2026-01-20')
-  })
+    const parsed = JSON.parse(raw as string);
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].description).toBe('Persist me');
+    expect(parsed[0].date).toBe('2026-01-20');
+  });
 
   it('hydrates date-only values from the legacy array format', () => {
-    const legacy = [createReminder('2026-01-20', 'Legacy reminder')]
-    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(legacy))
+    const legacy = [createReminder('2026-01-20', 'Legacy reminder')];
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(legacy));
 
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    expect(store.reminders).toHaveLength(1)
-    expect(store.reminders[0]!.description).toBe('Legacy reminder')
-    expect(store.reminders[0]!.date).toBe('2026-01-20')
-  })
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.description).toBe('Legacy reminder');
+    expect(store.reminders[0]!.date).toBe('2026-01-20');
+  });
 
   it('hydrates from a wrapped state object', () => {
     const wrapped = {
       reminders: [createReminder('2026-01-20', 'Wrapped reminder')],
-    }
-    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(wrapped))
+    };
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(wrapped));
 
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    expect(store.reminders).toHaveLength(1)
-    expect(store.reminders[0]!.description).toBe('Wrapped reminder')
-  })
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.description).toBe('Wrapped reminder');
+  });
 
   it('migrates legacy ISO timestamps to local date-only values', () => {
-    const legacyDate = new Date('2026-01-20T00:00:00').toISOString()
+    const legacyDate = new Date('2026-01-20T00:00:00').toISOString();
     const legacy = [
       {
         id: 'legacy',
@@ -264,13 +264,13 @@ describe('Reminder store', () => {
         description: 'Legacy timestamp',
         createdAt: legacyDate,
       },
-    ]
-    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(legacy))
+    ];
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(legacy));
 
-    createTestPinia()
-    const store = useReminderStore()
+    createTestPinia();
+    const store = useReminderStore();
 
-    expect(store.reminders[0]!.date).toBe('2026-01-20')
-    expect(store.reminders[0]!.completedAt).toBeNull()
-  })
-})
+    expect(store.reminders[0]!.date).toBe('2026-01-20');
+    expect(store.reminders[0]!.completedAt).toBeNull();
+  });
+});

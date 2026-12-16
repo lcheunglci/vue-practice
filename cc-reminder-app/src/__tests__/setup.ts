@@ -1,4 +1,4 @@
-import { vi } from 'vitest'
+import { vi } from 'vitest';
 
 // jsdom does not implement ResizeObserver, which Vuetify's layout components use.
 class ResizeObserverStub {
@@ -7,7 +7,7 @@ class ResizeObserverStub {
   disconnect(): void {}
 }
 
-vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+vi.stubGlobal('ResizeObserver', ResizeObserverStub);
 
 // jsdom does not implement visualViewport, which Vuetify's overlay
 // positioning reads when a dialog opens.
@@ -17,4 +17,4 @@ vi.stubGlobal('visualViewport', {
   offsetTop: 0,
   addEventListener: () => {},
   removeEventListener: () => {},
-})
+});

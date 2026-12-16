@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv'
-import { useBudgetStore } from './stores/budget'
+import { ref } from 'vue';
+import { storeToRefs } from 'pinia';
+import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
+import { useBudgetStore } from './stores/budget';
 
 // Budget store (persisted to localStorage via pinia-plugin-persistedstate)
-const budgetStore = useBudgetStore()
+const budgetStore = useBudgetStore();
 const {
   transactions: csvData,
   csvErrors,
@@ -13,9 +13,9 @@ const {
   totalSpending,
   categoryCount,
   spendingEntries,
-} = storeToRefs(budgetStore)
+} = storeToRefs(budgetStore);
 
-const showClearDialog = ref(false)
+const showClearDialog = ref(false);
 
 // Sample CSV data for demonstration
 const sampleData = `Date,Description,Amount,Category
@@ -101,49 +101,49 @@ const sampleData = `Date,Description,Amount,Category
 2026-12-31,Transportation,50.00,Transport
 2026-12-31,Dining Out,95.75,Dining
 2026-12-31,Other,75.00,Other
-`
+`;
 
 // Process and load CSV data
 const loadCSV = (file?: File) => {
   if (file) {
-    const reader = new FileReader()
+    const reader = new FileReader();
     reader.onload = (event) => {
-      budgetStore.loadFromText(String(event.target?.result ?? ''))
-    }
-    reader.readAsText(file)
-    return
+      budgetStore.loadFromText(String(event.target?.result ?? ''));
+    };
+    reader.readAsText(file);
+    return;
   }
 
-  budgetStore.loadFromText(sampleData)
-}
+  budgetStore.loadFromText(sampleData);
+};
 
 const onFileUpload = (files: File | File[] | null) => {
-  const file = Array.isArray(files) ? files[0] : files
+  const file = Array.isArray(files) ? files[0] : files;
   if (file) {
-    loadCSV(file)
+    loadCSV(file);
   }
-}
+};
 
 // Methods
 const downloadCSV = () => {
-  if (csvData.value.length === 0) return
-  const csv = transactionsToCSV(csvData.value)
+  if (csvData.value.length === 0) return;
+  const csv = transactionsToCSV(csvData.value);
 
-  const blob = new Blob([csv], { type: 'text/csv' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'budget.csv'
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'budget.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
 
 const clearStatement = () => {
-  budgetStore.clear()
-  showClearDialog.value = false
-}
+  budgetStore.clear();
+  showClearDialog.value = false;
+};
 </script>
 
 <template>

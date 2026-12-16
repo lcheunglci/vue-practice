@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { defineAsyncComponent, ref } from 'vue'
-import ReminderView from './reminder-view.vue'
-import 'vuetify/styles'
+import { defineAsyncComponent, ref } from 'vue';
+import ReminderView from './reminder-view.vue';
+import 'vuetify/styles';
 
 // The budget view pulls in the CSV parser, so only load it when its tab
 // is first opened instead of shipping it in the initial bundle.
-const BudgetView = defineAsyncComponent(() => import('./budget-view.vue'))
+const BudgetView = defineAsyncComponent(() => import('./budget-view.vue'));
 
-const tab = ref('reminders')
+const tab = ref('reminders');
 
 function scrollToTop(): void {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 </script>
 
