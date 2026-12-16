@@ -47,9 +47,7 @@ export const useReminderStore = defineStore(
     }
 
     const todayTimer =
-      typeof window === 'undefined'
-        ? undefined
-        : setInterval(refreshToday, TODAY_CHECK_INTERVAL_MS)
+      typeof window === 'undefined' ? undefined : setInterval(refreshToday, TODAY_CHECK_INTERVAL_MS)
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -159,9 +157,7 @@ export const useReminderStore = defineStore(
         serialize: (state) => JSON.stringify(state.reminders ?? []),
         deserialize: (value) => {
           const parsed = JSON.parse(value)
-          const reminders: Reminder[] = Array.isArray(parsed)
-            ? parsed
-            : (parsed?.reminders ?? [])
+          const reminders: Reminder[] = Array.isArray(parsed) ? parsed : (parsed?.reminders ?? [])
           return { reminders: reminders.map(normalizeReminder) }
         },
       },

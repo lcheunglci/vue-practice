@@ -60,7 +60,9 @@ describe('parseCSV', () => {
   })
 
   it('should reject amounts with trailing characters', () => {
-    const { data, errors } = parseCSV('Date,Description,Amount,Category\n2026-01-01,Groceries,12abc,Food')
+    const { data, errors } = parseCSV(
+      'Date,Description,Amount,Category\n2026-01-01,Groceries,12abc,Food',
+    )
     expect(data).toHaveLength(0)
     expect(errors.join(' ')).toContain('Invalid amount')
   })
@@ -74,7 +76,9 @@ describe('parseCSV', () => {
   })
 
   it('should reject an empty amount', () => {
-    const { data, errors } = parseCSV('Date,Description,Amount,Category\n2026-01-01,Groceries,,Food')
+    const { data, errors } = parseCSV(
+      'Date,Description,Amount,Category\n2026-01-01,Groceries,,Food',
+    )
     expect(data).toHaveLength(0)
     expect(errors.join(' ')).toContain('Invalid amount')
   })
@@ -100,12 +104,16 @@ describe('parseCSV', () => {
   })
 
   it('should ignore blank lines', () => {
-    const { data } = parseCSV('Date,Description,Amount,Category\n\n2026-01-01,Groceries,150.50,Food\n')
+    const { data } = parseCSV(
+      'Date,Description,Amount,Category\n\n2026-01-01,Groceries,150.50,Food\n',
+    )
     expect(data).toHaveLength(1)
   })
 
   it('should handle extra columns gracefully', () => {
-    const { data } = parseCSV('Date,Description,Amount,Category,Notes\n2026-01-01,Groceries,150.50,Food,extra')
+    const { data } = parseCSV(
+      'Date,Description,Amount,Category,Notes\n2026-01-01,Groceries,150.50,Food,extra',
+    )
     expect(data).toHaveLength(1)
     expect(data[0]!.category).toBe('Food')
   })

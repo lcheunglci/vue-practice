@@ -38,7 +38,7 @@ describe('Reminder logic', () => {
     const nextWeek = '2026-01-22'
 
     const upcoming = reminders
-      .filter(r => r.date >= today && r.date <= nextWeek)
+      .filter((r) => r.date >= today && r.date <= nextWeek)
       .sort((a, b) => a.date.localeCompare(b.date))
 
     expect(upcoming).toHaveLength(2)
@@ -54,11 +54,11 @@ describe('Reminder logic', () => {
 
     const today = '2026-01-15'
 
-    const upcoming = reminders.filter(r => r.date >= today)
-    const overdue = reminders.filter(r => r.date < today)
+    const upcoming = reminders.filter((r) => r.date >= today)
+    const overdue = reminders.filter((r) => r.date < today)
 
-    expect(upcoming.map(r => r.description)).toEqual(['Today'])
-    expect(overdue.map(r => r.description)).toEqual(['Yesterday'])
+    expect(upcoming.map((r) => r.description)).toEqual(['Today'])
+    expect(overdue.map((r) => r.description)).toEqual(['Yesterday'])
   })
 
   it('should filter overdue reminders', () => {
@@ -71,7 +71,7 @@ describe('Reminder logic', () => {
     const today = '2026-01-15'
 
     const overdue = reminders
-      .filter(r => r.date < today)
+      .filter((r) => r.date < today)
       .sort((a, b) => a.date.localeCompare(b.date))
 
     expect(overdue).toHaveLength(2)
@@ -243,7 +243,9 @@ describe('Reminder store', () => {
   })
 
   it('hydrates from a wrapped state object', () => {
-    const wrapped = { reminders: [createReminder('2026-01-20', 'Wrapped reminder')] }
+    const wrapped = {
+      reminders: [createReminder('2026-01-20', 'Wrapped reminder')],
+    }
     localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(wrapped))
 
     createTestPinia()

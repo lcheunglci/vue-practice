@@ -57,7 +57,11 @@ const reopenReminder = (id: string) => {
 }
 
 const formatDate = (dateString: string) => {
-  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }
   // Parse as a local calendar date so YYYY-MM-DD doesn't shift a day in
   // negative UTC offsets.
   return new Date(`${dateString.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, options)

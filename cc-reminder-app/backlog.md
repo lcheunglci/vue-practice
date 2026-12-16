@@ -31,30 +31,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 2. Add Prettier config and a format check
-
-**Why:** There is no `.prettierrc`, so `npx prettier --check src/` currently flags 7 files. The repo style (single quotes, no semicolons) is only implicit.
-
-**Scope:**
-
-- Add a `.prettierrc` matching the existing style, e.g.:
-  ```json
-  {
-    "semi": false,
-    "singleQuote": true
-  }
-  ```
-- Run `npm run format` once to normalize the codebase.
-- Add a `format:check` script: `prettier --check src/`.
-- Make sure `eslint-config-prettier` remains the last ESLint config.
-
-**Files:** `.prettierrc`, `package.json`, `eslint.config.ts` if needed.
-
-**Done when:** `npm run format:check` passes and linting is still clean.
-
----
-
-## 3. Add a CI workflow
+## 2. Add a CI workflow
 
 **Why:** Lint, type-check, tests, and build are all run manually. A push/PR workflow prevents regressions.
 
@@ -65,7 +42,7 @@ For every item, the baseline expectation is:
 - Run on pushes and pull requests:
   - `npm ci`
   - `npx eslint .`
-  - `npm run format:check` (after item 2)
+  - `npm run format:check`
   - `npm run type-check`
   - `npm run test:unit -- --run`
   - `npm run build`
@@ -75,7 +52,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Validate persisted state shapes
+## 3. Validate persisted state shapes
 
 **Why:** `pinia-plugin-persistedstate` already catches `JSON.parse` failures, so corrupt JSON will not crash startup. However, a syntactically valid but malformed value (missing `amount`, wrong types, invalid dates) can still produce `NaN` totals or odd reminder behaviour.
 
@@ -95,7 +72,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Add CSV import loading and failure states
+## 4. Add CSV import loading and failure states
 
 **Why:** `FileReader` currently has no `onerror`/`onabort` handling, no loading indicator, and no file-type or size checks. A failed read is silent.
 
@@ -113,7 +90,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Format currency with `Intl.NumberFormat`
+## 5. Format currency with `Intl.NumberFormat`
 
 **Why:** Amounts are hardcoded as `$` with `toFixed(2)` in several places, which ignores the user’s locale and makes currency changes difficult.
 
@@ -132,7 +109,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Sort category totals by amount
+## 6. Sort category totals by amount
 
 **Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
 
@@ -148,7 +125,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Expand component test coverage
+## 7. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -172,7 +149,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 9. Use `crypto.randomUUID()` for reminder IDs
+## 8. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -208,4 +185,5 @@ These were discussed earlier and are already implemented:
 - Strict CSV date/amount validation and symmetric CSV export.
 - Removed the artificial 500 ms sample-loading delay.
 - Reminder persistence/migration and budget totals consistency.
+- Added Prettier config with `format` / `format:check` scripts and normalized `src/`.
 - Dead code and unused dependency cleanup.

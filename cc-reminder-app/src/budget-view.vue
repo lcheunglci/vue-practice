@@ -154,18 +154,16 @@ const clearStatement = () => {
         <div class="d-flex justify-space-around flex-wrap">
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Total Spending</h3>
-            <p class="text-h4 font-weight-bold text-primary">
-              ${{ totalSpending.toFixed(2) }}
-            </p>
+            <p class="text-h4 font-weight-bold text-primary">${{ totalSpending.toFixed(2) }}</p>
           </v-card>
-          
+
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Categories</h3>
             <p class="text-h4 font-weight-bold text-success">
               {{ categoryCount }}
             </p>
           </v-card>
-          
+
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Transactions</h3>
             <p class="text-h4 font-weight-bold text-info">
@@ -173,7 +171,7 @@ const clearStatement = () => {
             </p>
           </v-card>
         </div>
-        
+
         <v-card v-if="csvData.length === 0" variant="outlined" class="mt-6 pa-4 text-center">
           <h3 class="text-h6 mb-2">No statement loaded</h3>
           <p class="text-body-2 text-grey-darken-1 mb-4">
@@ -228,12 +226,7 @@ const clearStatement = () => {
           </v-card>
         </template>
 
-        <v-alert
-          v-if="csvErrors.length > 0"
-          type="warning"
-          variant="tonal"
-          class="mt-4"
-        >
+        <v-alert v-if="csvErrors.length > 0" type="warning" variant="tonal" class="mt-4">
           <div class="font-weight-medium">CSV import: {{ csvError }}</div>
           <ul class="mt-2">
             <li v-for="issue in csvErrors" :key="issue">{{ issue }}</li>
@@ -241,7 +234,7 @@ const clearStatement = () => {
         </v-alert>
       </v-card-text>
     </v-card>
-    
+
     <v-card class="mt-6">
       <v-card-title>Upload CSV</v-card-title>
       <v-card-text>
@@ -256,7 +249,7 @@ const clearStatement = () => {
         </p>
       </v-card-text>
     </v-card>
-    
+
     <v-card v-if="csvData.length > 0" class="mt-6">
       <v-card-title>Spending Breakdown by Date</v-card-title>
       <v-card-text>
@@ -273,10 +266,13 @@ const clearStatement = () => {
             <tr v-for="(row, index) in csvData" :key="index">
               <td>{{ row.date }}</td>
               <td>{{ row.description }}</td>
-              <td class="font-weight-medium" :class="{
-                'text-success': row.amount < 0,
-                'text-error': row.amount > 0
-              }">
+              <td
+                class="font-weight-medium"
+                :class="{
+                  'text-success': row.amount < 0,
+                  'text-error': row.amount > 0,
+                }"
+              >
                 ${{ Math.abs(row.amount).toFixed(2) }}
               </td>
               <td>
@@ -292,9 +288,7 @@ const clearStatement = () => {
       <v-card>
         <v-card-title>Clear statement?</v-card-title>
         <v-card-text>
-          This removes {{ csvData.length }} loaded transaction{{
-            csvData.length === 1 ? '' : 's'
-          }}
+          This removes {{ csvData.length }} loaded transaction{{ csvData.length === 1 ? '' : 's' }}
           and their totals. This cannot be undone.
         </v-card-text>
         <v-card-actions>
