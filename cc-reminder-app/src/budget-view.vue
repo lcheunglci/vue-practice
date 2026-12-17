@@ -178,7 +178,7 @@ const clearStatement = () => {
             Upload a CSV below to see your spending, or try the sample data.
           </p>
           <v-btn color="secondary" @click="loadCSV()">
-            <v-icon start>mdi-file-document-outline</v-icon>
+            <v-icon start>$fileDocumentOutline</v-icon>
             Load sample data
           </v-btn>
         </v-card>
@@ -241,7 +241,7 @@ const clearStatement = () => {
         <v-file-input
           label="Upload CSV file"
           accept=".csv"
-          prepend-inner-icon="mdi-file-csv"
+          prepend-inner-icon="$fileCsv"
           @update:model-value="onFileUpload"
         />
         <p class="text-body-2 text-grey-darken-1 mt-2">

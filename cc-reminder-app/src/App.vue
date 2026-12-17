@@ -20,18 +20,18 @@ function scrollToTop(): void {
       <v-toolbar-title>CC Reminder & Budget App</v-toolbar-title>
       <v-spacer />
       <v-btn icon aria-label="Back to top" @click="scrollToTop">
-        <v-icon>mdi-home</v-icon>
+        <v-icon>$home</v-icon>
       </v-btn>
     </v-app-bar>
 
     <v-main>
       <v-tabs v-model="tab" color="primary" class="px-4 mt-4">
         <v-tab value="reminders">
-          <v-icon start>mdi-bell-outline</v-icon>
+          <v-icon start>$bellOutline</v-icon>
           Reminders
         </v-tab>
         <v-tab value="budget">
-          <v-icon start>mdi-chart-pie</v-icon>
+          <v-icon start>$chartPie</v-icon>
           Budget
         </v-tab>
       </v-tabs>

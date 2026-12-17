@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
         Upcoming Reminders
         <v-spacer />
         <v-btn color="primary" aria-label="Add reminder" @click="openReminderModal">
-          <v-icon start>mdi-plus</v-icon>
+          <v-icon start>$plus</v-icon>
           Add Reminder
         </v-btn>
       </v-card-title>
@@ -109,10 +109,10 @@ onBeforeUnmount(() => {
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
-                <v-icon>mdi-check</v-icon>
+                <v-icon>$check</v-icon>
               </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
-                <v-icon>mdi-delete</v-icon>
+                <v-icon>$delete</v-icon>
               </v-btn>
             </template>
           </v-list-item>
@@ -132,10 +132,10 @@ onBeforeUnmount(() => {
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
-                <v-icon>mdi-check</v-icon>
+                <v-icon>$check</v-icon>
               </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
-                <v-icon>mdi-delete</v-icon>
+                <v-icon>$delete</v-icon>
               </v-btn>
             </template>
           </v-list-item>
@@ -160,10 +160,10 @@ onBeforeUnmount(() => {
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Reopen reminder" @click="reopenReminder(reminder.id)">
-                <v-icon>mdi-undo</v-icon>
+                <v-icon>$undo</v-icon>
               </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
-                <v-icon>mdi-delete</v-icon>
+                <v-icon>$delete</v-icon>
               </v-btn>
             </template>
           </v-list-item>

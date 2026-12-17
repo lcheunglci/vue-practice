@@ -11,27 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Replace `@mdi/font` with `@mdi/js`
-
-**Why:** The build currently emits ~3.6 MB of icon font files (`.woff2`, `.woff`, `.ttf`, `.eot`) plus a large CSS file. Only a handful of icons are actually used.
-
-**Scope:**
-
-- Remove `@mdi/font` and its CSS import from `src/main.ts`.
-- Add `@mdi/js`.
-- Configure Vuetify with the `mdi-svg` icon set and aliases for the icons in use:
-  - `mdi-home`, `mdi-plus`, `mdi-delete`, `mdi-check`, `mdi-undo`
-  - `mdi-bell-outline`, `mdi-chart-pie`
-  - `mdi-file-csv`, `mdi-file-document-outline`
-- Remove the font fallback assets from the build.
-
-**Files:** `src/main.ts`, `package.json`, possibly a new `src/lib/icons.ts`.
-
-**Done when:** icons render correctly and the build no longer emits Material Design Icons font files.
-
----
-
-## 2. Add a CI workflow
+## 1. Add a CI workflow
 
 **Why:** Lint, type-check, tests, and build are all run manually. A push/PR workflow prevents regressions.
 
@@ -52,7 +32,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Validate persisted state shapes
+## 2. Validate persisted state shapes
 
 **Why:** `pinia-plugin-persistedstate` already catches `JSON.parse` failures, so corrupt JSON will not crash startup. However, a syntactically valid but malformed value (missing `amount`, wrong types, invalid dates) can still produce `NaN` totals or odd reminder behaviour.
 
@@ -72,7 +52,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add CSV import loading and failure states
+## 3. Add CSV import loading and failure states
 
 **Why:** `FileReader` currently has no `onerror`/`onabort` handling, no loading indicator, and no file-type or size checks. A failed read is silent.
 
@@ -90,7 +70,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Format currency with `Intl.NumberFormat`
+## 4. Format currency with `Intl.NumberFormat`
 
 **Why:** Amounts are hardcoded as `$` with `toFixed(2)` in several places, which ignores the user’s locale and makes currency changes difficult.
 
@@ -109,7 +89,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Sort category totals by amount
+## 5. Sort category totals by amount
 
 **Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
 
@@ -125,7 +105,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Expand component test coverage
+## 6. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -149,7 +129,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Use `crypto.randomUUID()` for reminder IDs
+## 7. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -169,6 +149,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Replaced `@mdi/font` with tree-shaken `@mdi/js` SVG icons (`mdi-svg` icon set); build no longer emits icon font files.
 - Day-rollover reactivity for upcoming/overdue reminders (interval, focus, visibility).
 - Local-date default for the reminder due date (UTC bug fixed).
 - `Ctrl+N` shortcut suppresses the browser default; uppercase `N` supported.
