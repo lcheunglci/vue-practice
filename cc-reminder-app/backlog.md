@@ -52,25 +52,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add CSV import loading and failure states
-
-**Why:** `FileReader` currently has no `onerror`/`onabort` handling, no loading indicator, and no file-type or size checks. A failed read is silent.
-
-**Scope:**
-
-- Add an `isImporting` state and show a progress/loading indicator while reading.
-- Handle `FileReader` `error` and `abort` events with a user-visible message.
-- Reject non-`.csv` files and optionally enforce a size limit.
-- Reset the file input after import so the same file can be re-selected.
-- Keep parse validation errors separate from file-read errors.
-
-**Files:** `src/budget-view.vue`, `src/stores/budget.ts` if an import-error state is added.
-
-**Done when:** successful, failed, and aborted imports all produce clear feedback.
-
----
-
-## 4. Format currency with `Intl.NumberFormat`
+## 3. Format currency with `Intl.NumberFormat`
 
 **Why:** Amounts are hardcoded as `$` with `toFixed(2)` in several places, which ignores the user’s locale and makes currency changes difficult.
 
@@ -89,7 +71,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Sort category totals by amount
+## 4. Sort category totals by amount
 
 **Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
 
@@ -105,7 +87,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Expand component test coverage
+## 5. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -118,8 +100,6 @@ For every item, the baseline expectation is:
   - Escape closes the dialog.
   - Delete removes the item.
 - Budget view:
-  - Uploading a CSV via a mocked `FileReader` populates the table.
-  - Invalid CSV rows render the warning alert.
   - Download CSV triggers a blob/anchor download.
 - Keep the existing `visualViewport` and `ResizeObserver` stubs in `src/__tests__/setup.ts`.
 
@@ -129,7 +109,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Use `crypto.randomUUID()` for reminder IDs
+## 6. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -150,6 +130,7 @@ For every item, the baseline expectation is:
 These were discussed earlier and are already implemented:
 
 - Replaced `@mdi/font` with tree-shaken `@mdi/js` SVG icons (`mdi-svg` icon set); build no longer emits icon font files.
+- CSV import loading indicator, file-type and 5 MB size checks, FileReader error/abort feedback, input reset, and separate file-read vs parse errors.
 - Day-rollover reactivity for upcoming/overdue reminders (interval, focus, visibility).
 - Local-date default for the reminder due date (UTC bug fixed).
 - `Ctrl+N` shortcut suppresses the browser default; uppercase `N` supported.

@@ -27,13 +27,60 @@ function findButton(wrapper: VueWrapper, label: string) {
   return button;
 }
 
+const OriginalFileReader = globalThis.FileReader;
+
+class MockFileReader {
+  static instances: MockFileReader[] = [];
+
+  onload: ((event: { target: MockFileReader }) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onabort: ((event: Event) => void) | null = null;
+  result: string | null = null;
+  readAsText = vi.fn();
+
+  constructor() {
+    MockFileReader.instances.push(this);
+  }
+
+  finishLoad(text: string) {
+    this.result = text;
+    this.onload?.({ target: this });
+  }
+
+  fail() {
+    this.onerror?.(new Event('error'));
+  }
+
+  abort() {
+    this.onabort?.(new Event('abort'));
+  }
+}
+
+async function selectFile(wrapper: VueWrapper, file: File) {
+  const fileInput = wrapper.findComponent({ name: 'VFileInput' });
+  fileInput.vm.$emit('update:modelValue', [file]);
+  await nextTick();
+  return fileInput;
+}
+
+function getReader(): MockFileReader {
+  const reader = MockFileReader.instances[MockFileReader.instances.length - 1];
+  if (!reader) {
+    throw new Error('Expected a FileReader to have been created');
+  }
+  return reader;
+}
+
 describe('BudgetView', () => {
   beforeEach(() => {
     localStorage.clear();
+    MockFileReader.instances = [];
+    vi.stubGlobal('FileReader', MockFileReader);
   });
 
   afterEach(() => {
     localStorage.clear();
+    vi.stubGlobal('FileReader', OriginalFileReader);
     document.body.innerHTML = '';
   });
 
@@ -82,6 +129,113 @@ describe('BudgetView', () => {
 
     expect(store.transactions).toHaveLength(0);
     expect(wrapper.text()).toContain('No statement loaded');
+
+    wrapper.unmount();
+  });
+
+  it('shows a loading state while reading a CSV and resets the input afterward', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Date,Description,Amount,Category'], 'statement.csv', {
+      type: 'text/csv',
+    });
+
+    const fileInput = await selectFile(wrapper, file);
+
+    expect(MockFileReader.instances).toHaveLength(1);
+    const reader = getReader();
+    expect(reader.readAsText).toHaveBeenCalledWith(file);
+    expect(wrapper.text()).toContain('Reading CSV file...');
+    expect(fileInput.props('modelValue')).toEqual([file]);
+
+    reader.finishLoad('Date,Description,Amount,Category\n2026-01-01,Coffee,4.50,Food');
+    await nextTick();
+
+    expect(wrapper.text()).not.toContain('Reading CSV file...');
+    expect(wrapper.text()).toContain('Coffee');
+    expect(store.transactions).toHaveLength(1);
+    expect(fileInput.props('modelValue')).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('shows an error when reading a CSV fails', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Date,Description,Amount,Category'], 'broken.csv', {
+      type: 'text/csv',
+    });
+
+    const fileInput = await selectFile(wrapper, file);
+    getReader().fail();
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Could not read "broken.csv". Please try again.');
+    expect(wrapper.text()).not.toContain('Reading CSV file...');
+    expect(store.transactions).toHaveLength(0);
+    expect(fileInput.props('modelValue')).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('shows a message when reading a CSV is aborted', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Date,Description,Amount,Category'], 'cancelled.csv', {
+      type: 'text/csv',
+    });
+
+    const fileInput = await selectFile(wrapper, file);
+    getReader().abort();
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Reading "cancelled.csv" was cancelled.');
+    expect(wrapper.text()).not.toContain('Reading CSV file...');
+    expect(store.transactions).toHaveLength(0);
+    expect(fileInput.props('modelValue')).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('rejects non-CSV files without reading them', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['not csv'], 'notes.txt', { type: 'text/plain' });
+
+    const fileInput = await selectFile(wrapper, file);
+
+    expect(wrapper.text()).toContain('"notes.txt" is not a CSV file.');
+    expect(MockFileReader.instances).toHaveLength(0);
+    expect(store.transactions).toHaveLength(0);
+    expect(fileInput.props('modelValue')).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('rejects CSV files over the size limit without reading them', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['x'], 'large.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'size', { value: 5 * 1024 * 1024 + 1 });
+
+    const fileInput = await selectFile(wrapper, file);
+
+    expect(wrapper.text()).toContain('"large.csv" is too large (5.0 MB).');
+    expect(MockFileReader.instances).toHaveLength(0);
+    expect(store.transactions).toHaveLength(0);
+    expect(fileInput.props('modelValue')).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('keeps CSV parse warnings separate from file-read errors', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Date,Description,Amount,Category'], 'mixed.csv', {
+      type: 'text/csv',
+    });
+
+    await selectFile(wrapper, file);
+    getReader().finishLoad('Date,Description,Amount,Category\nnot-a-date,Coffee,4.50,Food');
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(0);
+    expect(wrapper.text()).toContain('CSV import: 1 row was skipped');
+    expect(wrapper.text()).not.toContain('Could not read');
 
     wrapper.unmount();
   });

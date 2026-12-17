@@ -16,6 +16,11 @@ const {
 } = storeToRefs(budgetStore);
 
 const showClearDialog = ref(false);
+const isImporting = ref(false);
+const importError = ref('');
+const selectedFiles = ref<File | File[] | null>(null);
+
+const MAX_CSV_SIZE_BYTES = 5 * 1024 * 1024;
 
 // Sample CSV data for demonstration
 const sampleData = `Date,Description,Amount,Category
@@ -103,28 +108,63 @@ const sampleData = `Date,Description,Amount,Category
 2026-12-31,Other,75.00,Other
 `;
 
-// Process and load CSV data
-const loadCSV = (file?: File) => {
-  if (file) {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      budgetStore.loadFromText(String(event.target?.result ?? ''));
-    };
-    reader.readAsText(file);
+// Methods
+const resetFileInput = () => {
+  selectedFiles.value = null;
+};
+
+const loadSampleData = () => {
+  importError.value = '';
+  budgetStore.loadFromText(sampleData);
+};
+
+const loadCSVFile = (file: File) => {
+  importError.value = '';
+
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    importError.value = `"${file.name}" is not a CSV file. Please choose a file ending in .csv.`;
+    resetFileInput();
     return;
   }
 
-  budgetStore.loadFromText(sampleData);
+  if (file.size > MAX_CSV_SIZE_BYTES) {
+    const sizeInMb = (file.size / (1024 * 1024)).toFixed(1);
+    importError.value = `"${file.name}" is too large (${sizeInMb} MB). Maximum CSV size is 5 MB.`;
+    resetFileInput();
+    return;
+  }
+
+  isImporting.value = true;
+  const reader = new FileReader();
+
+  reader.onload = (event) => {
+    budgetStore.loadFromText(String(event.target?.result ?? ''));
+    isImporting.value = false;
+    resetFileInput();
+  };
+
+  reader.onerror = () => {
+    importError.value = `Could not read "${file.name}". Please try again.`;
+    isImporting.value = false;
+    resetFileInput();
+  };
+
+  reader.onabort = () => {
+    importError.value = `Reading "${file.name}" was cancelled.`;
+    isImporting.value = false;
+    resetFileInput();
+  };
+
+  reader.readAsText(file);
 };
 
 const onFileUpload = (files: File | File[] | null) => {
   const file = Array.isArray(files) ? files[0] : files;
   if (file) {
-    loadCSV(file);
+    loadCSVFile(file);
   }
 };
 
-// Methods
 const downloadCSV = () => {
   if (csvData.value.length === 0) return;
   const csv = transactionsToCSV(csvData.value);
@@ -142,6 +182,7 @@ const downloadCSV = () => {
 
 const clearStatement = () => {
   budgetStore.clear();
+  importError.value = '';
   showClearDialog.value = false;
 };
 </script>
@@ -177,7 +218,7 @@ const clearStatement = () => {
           <p class="text-body-2 text-grey-darken-1 mb-4">
             Upload a CSV below to see your spending, or try the sample data.
           </p>
-          <v-btn color="secondary" @click="loadCSV()">
+          <v-btn color="secondary" @click="loadSampleData">
             <v-icon start>$fileDocumentOutline</v-icon>
             Load sample data
           </v-btn>
@@ -217,7 +258,7 @@ const clearStatement = () => {
             </v-card-text>
             <v-card-actions>
               <v-btn color="primary" @click="downloadCSV()">Download CSV</v-btn>
-              <v-btn color="secondary" @click="loadCSV()">Load sample data</v-btn>
+              <v-btn color="secondary" @click="loadSampleData">Load sample data</v-btn>
               <v-spacer />
               <v-btn color="error" variant="text" @click="showClearDialog = true">
                 Clear statement
@@ -239,13 +280,22 @@ const clearStatement = () => {
       <v-card-title>Upload CSV</v-card-title>
       <v-card-text>
         <v-file-input
+          v-model="selectedFiles"
           label="Upload CSV file"
           accept=".csv"
           prepend-inner-icon="$fileCsv"
+          :disabled="isImporting"
           @update:model-value="onFileUpload"
         />
+        <div v-if="isImporting" class="d-flex align-center mt-2" role="status">
+          <v-progress-circular indeterminate size="20" color="primary" class="mr-2" />
+          <span class="text-body-2">Reading CSV file...</span>
+        </div>
+        <v-alert v-if="importError" type="error" variant="tonal" class="mt-4">
+          {{ importError }}
+        </v-alert>
         <p class="text-body-2 text-grey-darken-1 mt-2">
-          Expected format: Date, Description, Amount, Category
+          Expected format: Date, Description, Amount, Category. Maximum size 5 MB.
         </p>
       </v-card-text>
     </v-card>
