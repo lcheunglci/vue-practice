@@ -1,5 +1,6 @@
 import * as Papa from 'papaparse';
 import type { Transaction } from '../types';
+import { isValidDateKey } from './date';
 
 export type { Transaction } from '../types';
 
@@ -8,26 +9,9 @@ export interface ParseResult {
   errors: string[];
 }
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT_REGEX = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 const MIN_COLUMNS = 3;
 const CSV_FIELDS = ['Date', 'Description', 'Amount', 'Category'];
-
-/** Whether the value is a real calendar date in YYYY-MM-DD format. */
-function isValidDate(value: string): boolean {
-  if (!DATE_REGEX.test(value)) return false;
-
-  const parts = value.split('-');
-  const year = Number(parts[0]);
-  const month = Number(parts[1]);
-  const day = Number(parts[2]);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return false;
-  }
-
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
 
 /**
  * Parse CSV text in the format: Date,Description,Amount,Category
@@ -72,7 +56,7 @@ export function parseCSV(text: string): ParseResult {
     }
 
     const dateStr = (values[0] ?? '').trim();
-    if (!isValidDate(dateStr)) {
+    if (!isValidDateKey(dateStr)) {
       errors.push(`Line ${lineNumber}: Invalid date (expected a valid YYYY-MM-DD date)`);
       continue;
     }

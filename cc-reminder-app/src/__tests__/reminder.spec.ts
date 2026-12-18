@@ -255,6 +255,56 @@ describe('Reminder store', () => {
     expect(store.reminders[0]!.description).toBe('Wrapped reminder');
   });
 
+  it('drops malformed reminders during hydration', () => {
+    const valid = createReminder('2026-01-20', 'Valid reminder');
+    localStorage.setItem(
+      REMINDER_STORAGE_KEY,
+      JSON.stringify([
+        valid,
+        null,
+        { ...valid, id: '' },
+        { ...valid, id: 123 },
+        { ...valid, date: '2026-02-31' },
+        { ...valid, date: null },
+        { ...valid, description: '   ' },
+        { ...valid, description: 7 },
+        'not a reminder',
+      ]),
+    );
+
+    createTestPinia();
+    const store = useReminderStore();
+
+    expect(store.reminders).toEqual([valid]);
+  });
+
+  it('sanitizes malformed wrapped reminder state', () => {
+    const wrapped = {
+      reminders: [
+        { ...createReminder('2026-01-20', 'Wrapped reminder'), completedAt: 12345 },
+        { ...createReminder('2026-01-21', 'Invalid date'), date: 'not-a-date' },
+      ],
+    };
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(wrapped));
+
+    createTestPinia();
+    const store = useReminderStore();
+
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.description).toBe('Wrapped reminder');
+    expect(store.reminders[0]!.completedAt).toBeNull();
+    expect(store.completedReminders).toHaveLength(0);
+  });
+
+  it('hydrates an empty list when the persisted reminder shape is not a list', () => {
+    localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify({ reminders: 'nope' }));
+
+    createTestPinia();
+    const store = useReminderStore();
+
+    expect(store.reminders).toEqual([]);
+  });
+
   it('migrates legacy ISO timestamps to local date-only values', () => {
     const legacyDate = new Date('2026-01-20T00:00:00').toISOString();
     const legacy = [

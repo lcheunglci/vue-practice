@@ -101,6 +101,50 @@ not-a-date,Broken,10.00,Other
     expect(store.totalSpending).toBe(150.5);
   });
 
+  it('drops malformed transactions during hydration', () => {
+    localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify([
+        transaction,
+        null,
+        { ...transaction, amount: undefined },
+        { ...transaction, amount: '150.5' },
+        { ...transaction, date: '2026-02-31' },
+        { ...transaction, description: 42 },
+        { ...transaction, category: null },
+        'not a transaction',
+      ]),
+    );
+
+    createTestPinia();
+    const store = useBudgetStore();
+
+    expect(store.transactions).toEqual([transaction]);
+    expect(store.spendingCategories).toEqual({ Food: 150.5 });
+    expect(store.totalSpending).toBe(150.5);
+  });
+
+  it('drops non-finite amounts and tolerates invalid wrapped state shapes', () => {
+    const raw = `{"transactions":[${JSON.stringify(transaction)},{"date":"2026-01-02","description":"Huge","amount":1e999,"category":"Other"}]}`;
+    localStorage.setItem(BUDGET_STORAGE_KEY, raw);
+
+    createTestPinia();
+    const store = useBudgetStore();
+
+    expect(store.transactions).toEqual([transaction]);
+    expect(store.totalSpending).toBe(150.5);
+  });
+
+  it('hydrates an empty list when the persisted budget shape is not a list', () => {
+    localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify({ transactions: 'nope' }));
+
+    createTestPinia();
+    const store = useBudgetStore();
+
+    expect(store.transactions).toEqual([]);
+    expect(store.totalSpending).toBe(0);
+  });
+
   it('buckets transactions without a category and keeps totals in sync', () => {
     createTestPinia();
     const store = useBudgetStore();

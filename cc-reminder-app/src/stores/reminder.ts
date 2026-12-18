@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref } from 'vue';
 import type { Reminder } from '../types';
-import { toDateKey } from '../lib/date';
+import { isValidDateKey, toDateKey } from '../lib/date';
 
 /** Number of days ahead that count as "upcoming". */
 const UPCOMING_WINDOW_DAYS = 7;
@@ -14,22 +14,59 @@ const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 /** Legacy storage key, kept so existing reminders keep loading. */
 export const REMINDER_STORAGE_KEY = 'cc-reminders';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * Normalize a stored date to YYYY-MM-DD. Older versions stored ISO timestamps
  * at local midnight, so convert those using local time rather than slicing.
  */
-function normalizeDate(value: string): string {
-  if (DATE_ONLY_REGEX.test(value)) return value;
+function normalizeDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  if (DATE_ONLY_REGEX.test(value)) return isValidDateKey(value) ? value : null;
+
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : toDateKey(parsed);
+  return Number.isNaN(parsed.getTime()) ? null : toDateKey(parsed);
 }
 
-function normalizeReminder(reminder: Reminder): Reminder {
+function normalizeReminder(value: unknown): Reminder | null {
+  if (!isRecord(value)) return null;
+
+  const { id, date, description, createdAt, completedAt } = value;
+  if (typeof id !== 'string' || id.trim() === '') return null;
+  if (typeof description !== 'string' || description.trim() === '') return null;
+
+  const normalizedDate = normalizeDate(date);
+  if (!normalizedDate) return null;
+
+  // Treat missing or invalid completion timestamps as open reminders.
+  const normalizedCompletedAt =
+    typeof completedAt === 'string' &&
+    completedAt.trim() !== '' &&
+    !Number.isNaN(new Date(completedAt).getTime())
+      ? completedAt
+      : null;
+
   return {
-    ...reminder,
-    date: normalizeDate(reminder.date),
-    completedAt: reminder.completedAt ?? null,
+    id,
+    date: normalizedDate,
+    description,
+    createdAt: typeof createdAt === 'string' ? createdAt : '',
+    completedAt: normalizedCompletedAt,
   };
+}
+
+function normalizePersistedReminders(value: unknown): Reminder[] {
+  const entries = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.reminders)
+      ? value.reminders
+      : [];
+
+  return entries
+    .map((entry) => normalizeReminder(entry))
+    .filter((entry): entry is Reminder => entry !== null);
 }
 
 export const useReminderStore = defineStore(
@@ -104,9 +141,14 @@ export const useReminderStore = defineStore(
 
     /** Create and store a reminder for the given due date (YYYY-MM-DD). */
     function addReminder(description: string, dueDate: string): Reminder {
+      const normalizedDate = normalizeDate(dueDate);
+      if (!normalizedDate) {
+        throw new Error(`Invalid reminder due date: ${dueDate}`);
+      }
+
       const reminder: Reminder = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        date: normalizeDate(dueDate),
+        date: normalizedDate,
         description: description.trim(),
         createdAt: new Date().toISOString(),
         completedAt: null,
@@ -158,9 +200,10 @@ export const useReminderStore = defineStore(
       serializer: {
         serialize: (state) => JSON.stringify(state.reminders ?? []),
         deserialize: (value) => {
-          const parsed = JSON.parse(value);
-          const reminders: Reminder[] = Array.isArray(parsed) ? parsed : (parsed?.reminders ?? []);
-          return { reminders: reminders.map(normalizeReminder) };
+          const parsed: unknown = JSON.parse(value);
+          return {
+            reminders: normalizePersistedReminders(parsed),
+          };
         },
       },
     },

@@ -11,27 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Validate persisted state shapes
-
-**Why:** `pinia-plugin-persistedstate` already catches `JSON.parse` failures, so corrupt JSON will not crash startup. However, a syntactically valid but malformed value (missing `amount`, wrong types, invalid dates) can still produce `NaN` totals or odd reminder behaviour.
-
-**Scope:**
-
-- Budget store `deserialize`:
-  - Keep only entries with a valid `YYYY-MM-DD` date, a finite numeric `amount`, and string `description`/`category`.
-  - Drop invalid rows (or sanitize them) and keep the existing array/wrapped-object compatibility.
-- Reminder store `normalizeReminder`:
-  - Guard against missing/invalid `date`, `description`, and `id`.
-  - Default missing `completedAt` to `null` (already done).
-- Add tests for malformed persisted values in both stores.
-
-**Files:** `src/stores/budget.ts`, `src/stores/reminder.ts`, tests.
-
-**Done when:** malformed localStorage data hydrates to a safe state without `NaN` or runtime errors.
-
----
-
-## 2. Format currency with `Intl.NumberFormat`
+## 1. Format currency with `Intl.NumberFormat`
 
 **Why:** Amounts are hardcoded as `$` with `toFixed(2)` in several places, which ignores the user’s locale and makes currency changes difficult.
 
@@ -50,7 +30,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Sort category totals by amount
+## 2. Sort category totals by amount
 
 **Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
 
@@ -66,7 +46,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Expand component test coverage
+## 3. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -88,7 +68,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Use `crypto.randomUUID()` for reminder IDs
+## 4. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -108,6 +88,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Validated persisted budget and reminder state shapes, dropping malformed entries so totals stay finite and reminder dates stay valid.
 - Added a `cc-reminder-app` CI job running install, ESLint, Prettier check, type-check, unit tests, and build.
 - Replaced `@mdi/font` with tree-shaken `@mdi/js` SVG icons (`mdi-svg` icon set); build no longer emits icon font files.
 - CSV import loading indicator, file-type and 5 MB size checks, FileReader error/abort feedback, input reset, and separate file-read vs parse errors.
