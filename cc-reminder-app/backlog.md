@@ -11,28 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add a CI workflow
-
-**Why:** Lint, type-check, tests, and build are all run manually. A push/PR workflow prevents regressions.
-
-**Scope:**
-
-- Add `.github/workflows/ci.yml` at the repository root (`vue-practice`).
-- Set `working-directory: cc-reminder-app` for each step.
-- Run on pushes and pull requests:
-  - `npm ci`
-  - `npx eslint .`
-  - `npm run format:check`
-  - `npm run type-check`
-  - `npm run test:unit -- --run`
-  - `npm run build`
-- Use a Node version compatible with `engines` (`22.18+` or `24.12+`).
-
-**Done when:** the workflow passes on a clean checkout.
-
----
-
-## 2. Validate persisted state shapes
+## 1. Validate persisted state shapes
 
 **Why:** `pinia-plugin-persistedstate` already catches `JSON.parse` failures, so corrupt JSON will not crash startup. However, a syntactically valid but malformed value (missing `amount`, wrong types, invalid dates) can still produce `NaN` totals or odd reminder behaviour.
 
@@ -52,7 +31,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Format currency with `Intl.NumberFormat`
+## 2. Format currency with `Intl.NumberFormat`
 
 **Why:** Amounts are hardcoded as `$` with `toFixed(2)` in several places, which ignores the user’s locale and makes currency changes difficult.
 
@@ -71,7 +50,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Sort category totals by amount
+## 3. Sort category totals by amount
 
 **Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
 
@@ -87,7 +66,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Expand component test coverage
+## 4. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -109,7 +88,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Use `crypto.randomUUID()` for reminder IDs
+## 5. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -129,6 +108,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added a `cc-reminder-app` CI job running install, ESLint, Prettier check, type-check, unit tests, and build.
 - Replaced `@mdi/font` with tree-shaken `@mdi/js` SVG icons (`mdi-svg` icon set); build no longer emits icon font files.
 - CSV import loading indicator, file-type and 5 MB size checks, FileReader error/abort feedback, input reset, and separate file-read vs parse errors.
 - Day-rollover reactivity for upcoming/overdue reminders (interval, focus, visibility).

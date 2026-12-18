@@ -40,3 +40,35 @@ jobs:
 
       - name: End-to-end tests
         run: npm run test:e2e
+
+  cc-reminder-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cc-reminder-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cc-reminder-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Type-check
+        run: npm run type-check
+
+      - name: Unit tests
+        run: npm run test:unit -- --run
+
+      - name: Build
+        run: npm run build
