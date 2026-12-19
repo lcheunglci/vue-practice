@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
+import { formatCurrency } from './lib/format';
 import { useBudgetStore } from './stores/budget';
 
 // Budget store (persisted to localStorage via pinia-plugin-persistedstate)
@@ -195,7 +196,7 @@ const clearStatement = () => {
         <div class="d-flex justify-space-around flex-wrap">
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Total Spending</h3>
-            <p class="text-h4 font-weight-bold text-primary">${{ totalSpending.toFixed(2) }}</p>
+            <p class="text-h4 font-weight-bold text-primary">{{ formatCurrency(totalSpending) }}</p>
           </v-card>
 
           <v-card class="mb-4 pa-4" width="200">
@@ -236,7 +237,7 @@ const clearStatement = () => {
                   variant="outlined"
                   class="ma-1"
                 >
-                  {{ category }}: ${{ amount.toFixed(2) }}
+                  {{ category }}: {{ formatCurrency(amount) }}
                 </v-chip>
               </div>
             </v-card>
@@ -249,7 +250,7 @@ const clearStatement = () => {
                 <v-list-item v-for="[category, amount] in spendingEntries" :key="category">
                   <v-list-item-title>{{ category }}</v-list-item-title>
                   <v-list-item-subtitle>
-                    ${{ amount.toFixed(2) }} ({{
+                    {{ formatCurrency(amount) }} ({{
                       ((amount / (totalSpending || 1)) * 100).toFixed(1)
                     }}%)
                   </v-list-item-subtitle>
@@ -323,7 +324,7 @@ const clearStatement = () => {
                   'text-error': row.amount > 0,
                 }"
               >
-                ${{ Math.abs(row.amount).toFixed(2) }}
+                {{ formatCurrency(Math.abs(row.amount)) }}
               </td>
               <td>
                 <v-chip size="small">{{ row.category || UNCATEGORIZED_CATEGORY }}</v-chip>

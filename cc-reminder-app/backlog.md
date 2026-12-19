@@ -11,26 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Format currency with `Intl.NumberFormat`
-
-**Why:** Amounts are hardcoded as `$` with `toFixed(2)` in several places, which ignores the user’s locale and makes currency changes difficult.
-
-**Scope:**
-
-- Add a shared currency formatter, e.g. `Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })`.
-- Use it for:
-  - Total spending
-  - Category chips and category list
-  - Transaction amounts
-- Keep the existing sign/color behaviour (negative = refund/success).
-
-**Files:** `src/budget-view.vue`, possibly `src/lib/format.ts`.
-
-**Done when:** all displayed amounts use the shared formatter.
-
----
-
-## 2. Sort category totals by amount
+## 1. Sort category totals by amount
 
 **Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
 
@@ -46,7 +27,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Expand component test coverage
+## 2. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -68,7 +49,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Use `crypto.randomUUID()` for reminder IDs
+## 3. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -88,6 +69,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Formatted all displayed budget amounts with a shared locale-aware `Intl.NumberFormat` USD formatter.
 - Validated persisted budget and reminder state shapes, dropping malformed entries so totals stay finite and reminder dates stay valid.
 - Added a `cc-reminder-app` CI job running install, ESLint, Prettier check, type-check, unit tests, and build.
 - Replaced `@mdi/font` with tree-shaken `@mdi/js` SVG icons (`mdi-svg` icon set); build no longer emits icon font files.

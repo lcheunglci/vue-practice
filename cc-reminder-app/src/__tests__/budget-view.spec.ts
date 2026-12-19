@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { createVuetify } from 'vuetify';
 import { nextTick } from 'vue';
 import BudgetView from '../budget-view.vue';
+import { formatCurrency } from '../lib/format';
 import { useBudgetStore } from '../stores/budget';
 import { createTestPinia } from './helpers';
 
@@ -129,6 +130,25 @@ describe('BudgetView', () => {
 
     expect(store.transactions).toHaveLength(0);
     expect(wrapper.text()).toContain('No statement loaded');
+
+    wrapper.unmount();
+  });
+
+  it('formats all displayed amounts with the shared currency formatter', async () => {
+    const { wrapper, store } = mountView();
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Coffee,4.50,Food
+2026-01-02,Refund,-2.25,Income`);
+    await nextTick();
+
+    const text = wrapper.text();
+    expect(text).toContain(formatCurrency(store.totalSpending));
+    expect(text).toContain(`Food: ${formatCurrency(4.5)}`);
+    expect(text).toContain(`Income: ${formatCurrency(-2.25)}`);
+    expect(text).toContain(`${formatCurrency(4.5)} (200.0%)`);
+    expect(text).toContain(`${formatCurrency(-2.25)} (-100.0%)`);
+    expect(wrapper.find('td.text-success').text()).toContain(formatCurrency(2.25));
 
     wrapper.unmount();
   });
