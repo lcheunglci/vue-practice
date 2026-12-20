@@ -1,11 +1,52 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { createVuetify } from 'vuetify';
 import { nextTick } from 'vue';
 import ReminderView from '../reminder-view.vue';
 import { useReminderStore } from '../stores/reminder';
 import { toDateKey } from '../lib/date';
 import { createTestPinia } from './helpers';
+
+function mountView() {
+  const pinia = createTestPinia();
+  const store = useReminderStore();
+  const wrapper = mount(ReminderView, {
+    attachTo: document.body,
+    global: {
+      plugins: [pinia, createVuetify()],
+    },
+  });
+
+  return { wrapper, store };
+}
+
+async function openAddDialog(wrapper: VueWrapper) {
+  await wrapper.get('[aria-label="Add reminder"]').trigger('click');
+  await vi.waitFor(() => {
+    expect(document.body.querySelector('input[type="date"]')).not.toBeNull();
+  });
+}
+
+function setInput(input: HTMLInputElement, value: string) {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function getDialogButton(label: string): HTMLButtonElement {
+  const button = Array.from(document.body.querySelectorAll('button')).find(
+    (item) => item.textContent?.trim() === label,
+  );
+  if (!button) {
+    throw new Error(`Dialog button not found: ${label}`);
+  }
+  return button;
+}
+
+async function waitForDialogToClose(wrapper: VueWrapper) {
+  await vi.waitFor(() => {
+    expect(wrapper.findComponent({ name: 'VDialog' }).props('modelValue')).toBe(false);
+  });
+}
 
 describe('ReminderView keyboard shortcuts', () => {
   beforeEach(() => {
@@ -67,6 +108,95 @@ describe('ReminderView keyboard shortcuts', () => {
   });
 });
 
+describe('ReminderView form flows', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '';
+  });
+
+  it('shows validation when the description is empty', async () => {
+    const { wrapper, store } = mountView();
+
+    await openAddDialog(wrapper);
+    getDialogButton('Add').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please enter a reminder description.');
+    expect(store.reminders).toHaveLength(0);
+    expect(document.body.querySelector('input[type="date"]')).not.toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('shows validation when the due date is empty', async () => {
+    const { wrapper, store } = mountView();
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    setInput(descriptionInput, 'Pay card');
+    setInput(dateInput, '');
+    getDialogButton('Add').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please select a due date.');
+    expect(store.reminders).toHaveLength(0);
+    expect(document.body.querySelector('input[type="date"]')).not.toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('adds a reminder, closes the dialog, and renders it', async () => {
+    const { wrapper, store } = mountView();
+    const dueDate = toDateKey(new Date());
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    setInput(descriptionInput, '  Pay card  ');
+    setInput(dateInput, dueDate);
+    getDialogButton('Add').click();
+    await nextTick();
+
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.description).toBe('Pay card');
+    expect(store.reminders[0]!.date).toBe(dueDate);
+    expect(wrapper.text()).toContain('Pay card');
+    await waitForDialogToClose(wrapper);
+
+    wrapper.unmount();
+  });
+
+  it('closes the dialog with Escape', async () => {
+    const { wrapper } = mountView();
+
+    await openAddDialog(wrapper);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await nextTick();
+
+    await waitForDialogToClose(wrapper);
+
+    wrapper.unmount();
+  });
+
+  it('deletes a reminder', async () => {
+    const { wrapper, store } = mountView();
+    store.addReminder('Pay card', toDateKey(new Date()));
+    await nextTick();
+
+    await wrapper.get('[aria-label="Delete"]').trigger('click');
+
+    expect(store.reminders).toHaveLength(0);
+    expect(wrapper.text()).toContain('No upcoming reminders');
+
+    wrapper.unmount();
+  });
+});
+
 describe('ReminderView completion', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -78,16 +208,9 @@ describe('ReminderView completion', () => {
   });
 
   it('moves a reminder into the completed list and can reopen it', async () => {
-    const pinia = createTestPinia();
-    const store = useReminderStore();
+    const { wrapper, store } = mountView();
     store.addReminder('Pay card', toDateKey(new Date()));
-
-    const wrapper = mount(ReminderView, {
-      attachTo: document.body,
-      global: {
-        plugins: [pinia, createVuetify()],
-      },
-    });
+    await nextTick();
 
     await wrapper.get('[aria-label="Mark done"]').trigger('click');
 

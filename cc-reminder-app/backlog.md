@@ -11,29 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Expand component test coverage
-
-**Why:** Store logic is well covered, but several UI flows are not.
-
-**Scope:**
-
-- Reminder view:
-  - Submitting with an empty description shows validation.
-  - Submitting with an empty date shows validation.
-  - Adding a reminder closes the dialog and renders the item.
-  - Escape closes the dialog.
-  - Delete removes the item.
-- Budget view:
-  - Download CSV triggers a blob/anchor download.
-- Keep the existing `visualViewport` and `ResizeObserver` stubs in `src/__tests__/setup.ts`.
-
-**Files:** `src/__tests__/reminder-view.spec.ts`, `src/__tests__/budget-view.spec.ts`.
-
-**Done when:** the main add/delete/upload/download flows have component coverage.
-
----
-
-## 2. Use `crypto.randomUUID()` for reminder IDs
+## 1. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -53,6 +31,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Expanded component coverage for reminder add/validate/escape/delete flows and CSV download.
 - Sorted category totals by amount descending so the highest spend appears first.
 - Formatted all displayed budget amounts with a shared locale-aware `Intl.NumberFormat` USD formatter.
 - Validated persisted budget and reminder state shapes, dropping malformed entries so totals stay finite and reminder dates stay valid.

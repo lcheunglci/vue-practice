@@ -107,6 +107,43 @@ describe('BudgetView', () => {
     wrapper.unmount();
   });
 
+  it('downloads the current statement as a CSV file', async () => {
+    const { wrapper, store } = mountView();
+    const originalURL = globalThis.URL;
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:budget-csv');
+    const revokeObjectURL = vi.fn();
+    let downloadedName = '';
+    let downloadedHref = '';
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloadedName = this.download;
+      downloadedHref = this.href;
+    });
+
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+
+    try {
+      store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Coffee,4.50,Food');
+      await nextTick();
+
+      await findButton(wrapper, 'Download CSV').trigger('click');
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(createObjectURL.mock.calls[0]![0]).toBeInstanceOf(Blob);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(downloadedName).toBe('budget.csv');
+      expect(downloadedHref).toBe('blob:budget-csv');
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:budget-csv');
+      expect(document.body.querySelector('a[download="budget.csv"]')).toBeNull();
+    } finally {
+      clickSpy.mockRestore();
+      vi.stubGlobal('URL', originalURL);
+    }
+
+    wrapper.unmount();
+  });
+
   it('requires confirmation before clearing the statement', async () => {
     const { wrapper, store } = mountView();
 
