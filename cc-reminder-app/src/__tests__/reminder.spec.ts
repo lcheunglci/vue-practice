@@ -118,6 +118,40 @@ describe('Reminder store', () => {
     expect(reminder.date).toBe('2026-01-20');
   });
 
+  it('uses crypto.randomUUID for new reminder IDs when available', () => {
+    const originalCrypto = globalThis.crypto;
+    const randomUUID = vi.fn(() => '11111111-1111-4111-8111-111111111111');
+    vi.stubGlobal('crypto', { randomUUID });
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+
+      const reminder = store.addReminder('UUID reminder', '2026-01-20');
+
+      expect(randomUUID).toHaveBeenCalledTimes(1);
+      expect(reminder.id).toBe('11111111-1111-4111-8111-111111111111');
+    } finally {
+      vi.stubGlobal('crypto', originalCrypto);
+    }
+  });
+
+  it('falls back to timestamp-based IDs without crypto.randomUUID', () => {
+    const originalCrypto = globalThis.crypto;
+    vi.stubGlobal('crypto', {});
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+
+      const reminder = store.addReminder('Fallback reminder', '2026-01-20');
+
+      expect(reminder.id.startsWith(`${Date.now()}-`)).toBe(true);
+    } finally {
+      vi.stubGlobal('crypto', originalCrypto);
+    }
+  });
+
   it('deletes reminders by id', () => {
     createTestPinia();
     const store = useReminderStore();

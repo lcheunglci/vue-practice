@@ -11,19 +11,9 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Use `crypto.randomUUID()` for reminder IDs
+## Open items
 
-**Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
-
-**Scope:**
-
-- Use `crypto.randomUUID()` when available.
-- Keep a fallback for older environments/tests.
-- Existing persisted IDs remain valid.
-
-**Files:** `src/stores/reminder.ts`, reminder tests.
-
-**Done when:** new reminders use UUIDs and tests still pass.
+No open items right now.
 
 ---
 
@@ -31,6 +21,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Generated new reminder IDs with `crypto.randomUUID()` and kept a timestamp fallback.
 - Expanded component coverage for reminder add/validate/escape/delete flows and CSV download.
 - Sorted category totals by amount descending so the highest spend appears first.
 - Formatted all displayed budget amounts with a shared locale-aware `Intl.NumberFormat` USD formatter.

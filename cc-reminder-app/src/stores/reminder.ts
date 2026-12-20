@@ -18,6 +18,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Prefer UUIDs, with a fallback for environments without Web Crypto. */
+function createReminderId(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /**
  * Normalize a stored date to YYYY-MM-DD. Older versions stored ISO timestamps
  * at local midnight, so convert those using local time rather than slicing.
@@ -147,7 +156,7 @@ export const useReminderStore = defineStore(
       }
 
       const reminder: Reminder = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: createReminderId(),
         date: normalizedDate,
         description: description.trim(),
         createdAt: new Date().toISOString(),
