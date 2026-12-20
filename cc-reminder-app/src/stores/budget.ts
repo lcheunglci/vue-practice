@@ -48,8 +48,10 @@ export const useBudgetStore = defineStore(
       Object.values(spendingCategories.value).reduce((sum, value) => sum + value, 0),
     );
     const categoryCount = computed(() => Object.keys(spendingCategories.value).length);
-    const spendingEntries = computed(
-      () => Object.entries(spendingCategories.value) as [string, number][],
+    const spendingEntries = computed(() =>
+      (Object.entries(spendingCategories.value) as [string, number][]).sort(
+        ([, a], [, b]) => b - a,
+      ),
     );
 
     /**

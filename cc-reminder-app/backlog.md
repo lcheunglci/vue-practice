@@ -11,23 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Sort category totals by amount
-
-**Why:** `spendingEntries` follows object insertion order, so the largest categories are not necessarily first.
-
-**Scope:**
-
-- Sort `spendingEntries` descending by amount in the budget store.
-- Keep `spendingCategories` as a lookup object.
-- Add a store test for the ordering.
-
-**Files:** `src/stores/budget.ts`, `src/__tests__/budget-store.spec.ts`.
-
-**Done when:** chips and the category list show highest spend first.
-
----
-
-## 2. Expand component test coverage
+## 1. Expand component test coverage
 
 **Why:** Store logic is well covered, but several UI flows are not.
 
@@ -49,7 +33,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Use `crypto.randomUUID()` for reminder IDs
+## 2. Use `crypto.randomUUID()` for reminder IDs
 
 **Why:** IDs currently use `Date.now()` plus `Math.random()`, which is collision-prone in theory and less idiomatic.
 
@@ -69,6 +53,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Sorted category totals by amount descending so the highest spend appears first.
 - Formatted all displayed budget amounts with a shared locale-aware `Intl.NumberFormat` USD formatter.
 - Validated persisted budget and reminder state shapes, dropping malformed entries so totals stay finite and reminder dates stay valid.
 - Added a `cc-reminder-app` CI job running install, ESLint, Prettier check, type-check, unit tests, and build.

@@ -158,6 +158,24 @@ not-a-date,Broken,10.00,Other
     expect(store.categoryCount).toBe(2);
   });
 
+  it('sorts spending entries by amount descending', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,10.00,Food
+2026-01-02,Utilities,100.00,Utilities
+2026-01-03,Dinner,50.00,Dining`);
+
+    expect(store.spendingEntries).toEqual([
+      ['Utilities', 100],
+      ['Dining', 50],
+      ['Food', 10],
+    ]);
+    expect(store.spendingCategories).toEqual({ Food: 10, Utilities: 100, Dining: 50 });
+    expect(store.categoryCount).toBe(3);
+  });
+
   it('clears transactions and errors', () => {
     createTestPinia();
     const store = useBudgetStore();
