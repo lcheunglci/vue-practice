@@ -11,23 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Patch Vite and refresh dependencies
-
-**Why:** `npm audit --omit=dev` currently reports a critical Vite advisory (GHSA-p4f5-76q4-ffq7) affecting `8.3.0`–`8.3.6`; the project is on `8.3.4`. A patched release is available. Several direct dependencies are also behind their latest compatible versions.
-
-**Scope:**
-
-- Upgrade Vite to a patched release (`>=8.3.7`, preferably the latest `8.x`).
-- Run `npm audit` and `npm outdated`, then update other compatible direct dependencies.
-- Confirm no new audit findings remain for production dependencies.
-
-**Files:** `package.json`, `package-lock.json`.
-
-**Done when:** the critical advisory is gone and install, tests, type-check, lint, format check, and build still pass.
-
----
-
-## 2. Add due-date notifications
+## 1. Add due-date notifications
 
 **Why:** The app is called a reminder app, but it only shows reminders when opened. There is no browser notification when a bill becomes due.
 
@@ -45,7 +29,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add a spending chart
+## 2. Add a spending chart
 
 **Why:** The app’s purpose mentions a spending pie chart, but the budget view currently shows only chips and a category list.
 
@@ -61,7 +45,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add budget filters and date ranges
+## 3. Add budget filters and date ranges
 
 **Why:** Imported statements can contain months of transactions, but the table and totals currently show everything with no way to narrow the view.
 
@@ -78,7 +62,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Add reminder editing and snoozing
+## 4. Add reminder editing and snoozing
 
 **Why:** Reminders can be added, completed, reopened, and deleted, but changing a due date or description requires deleting and recreating the reminder.
 
@@ -95,7 +79,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Add backup export and import
+## 5. Add backup export and import
 
 **Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
 
@@ -112,7 +96,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Improve CSV import with preview and merge/replace choice
+## 6. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -129,7 +113,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Accessibility and keyboard pass
+## 7. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -146,7 +130,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 9. Add a loading/error fallback for the lazy budget view
+## 8. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -162,7 +146,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 10. Refresh the README and AGENT documentation
+## 9. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -182,6 +166,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Upgraded Vite to 8.4.4 and refreshed semver-compatible dependencies; `npm audit --omit=dev` reports 0 vulnerabilities. Remaining audit findings are moderate dev-only transitive advisories through `@vue/test-utils`.
 - Generated new reminder IDs with `crypto.randomUUID()` and kept a timestamp fallback.
 - Expanded component coverage for reminder add/validate/escape/delete flows and CSV download.
 - Sorted category totals by amount descending so the highest spend appears first.
