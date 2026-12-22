@@ -11,25 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add due-date notifications
-
-**Why:** The app is called a reminder app, but it only shows reminders when opened. There is no browser notification when a bill becomes due.
-
-**Scope:**
-
-- Request Notification permission from an explicit user action.
-- Notify once when an open reminder becomes due while the app is open.
-- Persist a `lastNotifiedAt`/`notifiedOn` value so reopening the app does not spam notifications.
-- Handle denied/unsupported permissions with a clear status message.
-- Document the limitation that notifications require the app to be open unless a service worker is added later.
-
-**Files:** `src/stores/reminder.ts`, `src/reminder-view.vue`, `src/types.ts`, tests.
-
-**Done when:** due reminders produce at most one notification per due date and unsupported browsers fail gracefully.
-
----
-
-## 2. Add a spending chart
+## 1. Add a spending chart
 
 **Why:** The app’s purpose mentions a spending pie chart, but the budget view currently shows only chips and a category list.
 
@@ -45,7 +27,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add budget filters and date ranges
+## 2. Add budget filters and date ranges
 
 **Why:** Imported statements can contain months of transactions, but the table and totals currently show everything with no way to narrow the view.
 
@@ -62,7 +44,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add reminder editing and snoozing
+## 3. Add reminder editing and snoozing
 
 **Why:** Reminders can be added, completed, reopened, and deleted, but changing a due date or description requires deleting and recreating the reminder.
 
@@ -79,7 +61,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Add backup export and import
+## 4. Add backup export and import
 
 **Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
 
@@ -96,7 +78,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Improve CSV import with preview and merge/replace choice
+## 5. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -113,7 +95,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Accessibility and keyboard pass
+## 6. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -130,7 +112,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Add a loading/error fallback for the lazy budget view
+## 7. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -146,7 +128,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 9. Refresh the README and AGENT documentation
+## 8. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -166,6 +148,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added due-date browser notifications with explicit permission opt-in, once-per-due-date persistence, and graceful denied/unsupported states.
 - Upgraded Vite to 8.4.4 and refreshed semver-compatible dependencies; `npm audit --omit=dev` reports 0 vulnerabilities. Remaining audit findings are moderate dev-only transitive advisories through `@vue/test-utils`.
 - Generated new reminder IDs with `crypto.randomUUID()` and kept a timestamp fallback.
 - Expanded component coverage for reminder add/validate/escape/delete flows and CSV download.

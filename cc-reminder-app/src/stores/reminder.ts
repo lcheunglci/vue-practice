@@ -27,6 +27,18 @@ function createReminderId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Browser notification permission, plus a state for browsers without the API. */
+export type NotificationPermissionState = NotificationPermission | 'unsupported';
+
+function getNotificationPermission(): NotificationPermissionState {
+  if (typeof Notification === 'undefined') return 'unsupported';
+
+  const permission = Notification.permission;
+  return permission === 'granted' || permission === 'denied' || permission === 'default'
+    ? permission
+    : 'unsupported';
+}
+
 /**
  * Normalize a stored date to YYYY-MM-DD. Older versions stored ISO timestamps
  * at local midnight, so convert those using local time rather than slicing.
@@ -42,7 +54,7 @@ function normalizeDate(value: unknown): string | null {
 function normalizeReminder(value: unknown): Reminder | null {
   if (!isRecord(value)) return null;
 
-  const { id, date, description, createdAt, completedAt } = value;
+  const { id, date, description, createdAt, completedAt, notifiedOn } = value;
   if (typeof id !== 'string' || id.trim() === '') return null;
   if (typeof description !== 'string' || description.trim() === '') return null;
 
@@ -57,12 +69,16 @@ function normalizeReminder(value: unknown): Reminder | null {
       ? completedAt
       : null;
 
+  // Only keep a notification marker that still matches the current due date.
+  const normalizedNotifiedOn = notifiedOn === normalizedDate ? normalizedDate : null;
+
   return {
     id,
     date: normalizedDate,
     description,
     createdAt: typeof createdAt === 'string' ? createdAt : '',
     completedAt: normalizedCompletedAt,
+    notifiedOn: normalizedNotifiedOn,
   };
 }
 
@@ -83,6 +99,8 @@ export const useReminderStore = defineStore(
   () => {
     const reminders = ref<Reminder[]>([]);
     const today = ref(toDateKey(new Date()));
+    const notificationPermission = ref<NotificationPermissionState>(getNotificationPermission());
+    const notificationError = ref('');
 
     /** Re-read the local calendar day so getters react across midnight. */
     function refreshToday(): void {
@@ -95,11 +113,11 @@ export const useReminderStore = defineStore(
     const todayTimer =
       typeof window === 'undefined'
         ? undefined
-        : setInterval(refreshToday, TODAY_CHECK_INTERVAL_MS);
+        : setInterval(checkDueReminders, TODAY_CHECK_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        refreshToday();
+        checkDueReminders();
       }
     };
 
@@ -107,7 +125,7 @@ export const useReminderStore = defineStore(
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
     if (typeof window !== 'undefined') {
-      window.addEventListener('focus', refreshToday);
+      window.addEventListener('focus', checkDueReminders);
     }
 
     onScopeDispose(() => {
@@ -118,7 +136,7 @@ export const useReminderStore = defineStore(
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
       if (typeof window !== 'undefined') {
-        window.removeEventListener('focus', refreshToday);
+        window.removeEventListener('focus', checkDueReminders);
       }
     });
 
@@ -148,6 +166,80 @@ export const useReminderStore = defineStore(
         .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
     });
 
+    /** Sync local state with the browser's current notification permission. */
+    function refreshNotificationPermission(): void {
+      notificationPermission.value = getNotificationPermission();
+    }
+
+    /**
+     * Notify once for each open reminder that is due today or overdue.
+     * The due date stored in `notifiedOn` prevents duplicate notifications.
+     */
+    function notifyDueReminders(): number {
+      notificationError.value = '';
+      refreshNotificationPermission();
+
+      if (notificationPermission.value !== 'granted') {
+        return 0;
+      }
+
+      const dueReminders = openReminders.value.filter(
+        (reminder) => reminder.date <= today.value && reminder.notifiedOn !== reminder.date,
+      );
+
+      let sent = 0;
+      for (const reminder of dueReminders) {
+        const isDueToday = reminder.date === today.value;
+        try {
+          new Notification(isDueToday ? 'Reminder due today' : 'Overdue reminder', {
+            body: isDueToday
+              ? reminder.description
+              : `${reminder.description} was due on ${reminder.date}`,
+            tag: `cc-reminder-${reminder.id}-${reminder.date}`,
+          });
+          reminder.notifiedOn = reminder.date;
+          sent += 1;
+        } catch {
+          notificationError.value = 'Unable to show notifications in this browser.';
+          break;
+        }
+      }
+
+      return sent;
+    }
+
+    /** Request notification permission from an explicit user action. */
+    async function requestNotificationPermission(): Promise<NotificationPermissionState> {
+      notificationError.value = '';
+
+      if (
+        typeof Notification === 'undefined' ||
+        typeof Notification.requestPermission !== 'function'
+      ) {
+        notificationPermission.value = 'unsupported';
+        return 'unsupported';
+      }
+
+      try {
+        const permission = await Notification.requestPermission();
+        notificationPermission.value = permission;
+        if (permission === 'granted') {
+          notifyDueReminders();
+        }
+        return permission;
+      } catch {
+        notificationPermission.value = getNotificationPermission();
+        notificationError.value = 'Unable to request notification permission.';
+        return notificationPermission.value;
+      }
+    }
+
+    /** Refresh the day and permission, then show any newly due notifications. */
+    function checkDueReminders(): void {
+      refreshToday();
+      notifyDueReminders();
+    }
+
     /** Create and store a reminder for the given due date (YYYY-MM-DD). */
     function addReminder(description: string, dueDate: string): Reminder {
       const normalizedDate = normalizeDate(dueDate);
@@ -161,6 +253,7 @@ export const useReminderStore = defineStore(
         description: description.trim(),
         createdAt: new Date().toISOString(),
         completedAt: null,
+        notifiedOn: null,
       };
       reminders.value.push(reminder);
       return reminder;
@@ -193,12 +286,18 @@ export const useReminderStore = defineStore(
       upcomingReminders,
       overdueReminders,
       completedReminders,
+      notificationPermission,
+      notificationError,
       addReminder,
       completeReminder,
       reopenReminder,
       deleteReminder,
       clearReminders,
       refreshToday,
+      refreshNotificationPermission,
+      notifyDueReminders,
+      requestNotificationPermission,
+      checkDueReminders,
     };
   },
   {

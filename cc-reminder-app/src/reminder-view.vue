@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useReminderStore } from './stores/reminder';
 import { toDateKey } from './lib/date';
@@ -12,7 +12,33 @@ const formError = ref('');
 
 // Reminder store (persisted to localStorage via pinia-plugin-persistedstate)
 const reminderStore = useReminderStore();
-const { upcomingReminders, overdueReminders, completedReminders } = storeToRefs(reminderStore);
+const {
+  upcomingReminders,
+  overdueReminders,
+  completedReminders,
+  notificationPermission,
+  notificationError,
+} = storeToRefs(reminderStore);
+
+const notificationStatus = computed(() => {
+  switch (notificationPermission.value) {
+    case 'unsupported':
+      return 'Notifications are not supported in this browser.';
+    case 'denied':
+      return 'Notifications are blocked. Enable them in your browser settings to get due reminders.';
+    case 'granted':
+      return 'Notifications are on. You will be notified when a reminder is due while this app is open.';
+    default:
+      return 'Enable notifications to be alerted when reminders are due while this app is open.';
+  }
+});
+
+const notificationAlertType = computed<'success' | 'info' | 'warning'>(() => {
+  if (notificationError.value) return 'warning';
+  if (notificationPermission.value === 'granted') return 'success';
+  if (notificationPermission.value === 'default') return 'info';
+  return 'warning';
+});
 
 // Methods
 const openReminderModal = () => {
@@ -56,6 +82,8 @@ const reopenReminder = (id: string) => {
   reminderStore.reopenReminder(id);
 };
 
+const requestNotificationPermission = () => reminderStore.requestNotificationPermission();
+
 const formatDate = (dateString: string) => {
   const options: Intl.DateTimeFormatOptions = {
     year: 'numeric',
@@ -82,6 +110,7 @@ const handleKeyDown = (e: KeyboardEvent) => {
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeyDown);
+  reminderStore.checkDueReminders();
 });
 
 onBeforeUnmount(() => {
@@ -91,6 +120,22 @@ onBeforeUnmount(() => {
 
 <template>
   <v-container class="mt-6">
+    <v-alert :type="notificationAlertType" variant="tonal" class="mb-6">
+      <div class="d-flex align-center flex-wrap ga-3">
+        <span>{{ notificationStatus }}</span>
+        <v-spacer />
+        <v-btn
+          v-if="notificationPermission === 'default'"
+          color="primary"
+          variant="outlined"
+          @click="requestNotificationPermission"
+        >
+          Enable notifications
+        </v-btn>
+      </div>
+      <div v-if="notificationError" class="mt-2">{{ notificationError }}</div>
+    </v-alert>
+
     <v-card class="mb-6">
       <v-card-title class="d-flex align-center">
         Upcoming Reminders

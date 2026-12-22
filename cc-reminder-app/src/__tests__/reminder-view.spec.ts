@@ -229,3 +229,75 @@ describe('ReminderView completion', () => {
     wrapper.unmount();
   });
 });
+
+describe('ReminderView notifications', () => {
+  const originalNotification = globalThis.Notification;
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '';
+    vi.stubGlobal('Notification', originalNotification);
+  });
+
+  it('requests notification permission from the explicit button', async () => {
+    class NotificationStub {
+      static permission: NotificationPermission = 'default';
+      static requestPermission = vi.fn(async () => {
+        NotificationStub.permission = 'granted';
+        return 'granted' as NotificationPermission;
+      });
+      constructor() {}
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    const { wrapper, store } = mountView();
+
+    expect(wrapper.text()).toContain('Enable notifications to be alerted');
+    expect(NotificationStub.requestPermission).not.toHaveBeenCalled();
+
+    const enableButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('Enable notifications'));
+    expect(enableButton).toBeTruthy();
+
+    await enableButton!.trigger('click');
+    await vi.waitFor(() => {
+      expect(store.notificationPermission).toBe('granted');
+    });
+
+    expect(NotificationStub.requestPermission).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain('Notifications are on');
+
+    wrapper.unmount();
+  });
+
+  it('shows a blocked message when notifications are denied', () => {
+    class NotificationStub {
+      static permission: NotificationPermission = 'denied';
+      static requestPermission = vi.fn(async () => 'denied' as NotificationPermission);
+      constructor() {}
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    const { wrapper } = mountView();
+
+    expect(wrapper.text()).toContain('Notifications are blocked');
+    expect(wrapper.text()).not.toContain('Enable notifications');
+
+    wrapper.unmount();
+  });
+
+  it('shows an unsupported message when the Notification API is missing', () => {
+    vi.stubGlobal('Notification', undefined);
+
+    const { wrapper } = mountView();
+
+    expect(wrapper.text()).toContain('Notifications are not supported');
+
+    wrapper.unmount();
+  });
+});

@@ -11,6 +11,7 @@ function createReminder(date: string, description: string): Reminder {
     description,
     createdAt: new Date().toISOString(),
     completedAt: null,
+    notifiedOn: null,
   };
 }
 
@@ -356,5 +357,241 @@ describe('Reminder store', () => {
 
     expect(store.reminders[0]!.date).toBe('2026-01-20');
     expect(store.reminders[0]!.completedAt).toBeNull();
+  });
+
+  it('notifies a due reminder once and records the notified date', () => {
+    const originalNotification = globalThis.Notification;
+    const notifications: Array<{ title: string; options?: NotificationOptions }> = [];
+    class NotificationStub {
+      static permission: NotificationPermission = 'granted';
+      static requestPermission = vi.fn(async () => 'granted' as NotificationPermission);
+      constructor(title: string, options?: NotificationOptions) {
+        notifications.push({ title, options });
+      }
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      const reminder = store.addReminder('Pay card', '2026-01-15');
+
+      expect(store.notifyDueReminders()).toBe(1);
+      expect(notifications).toHaveLength(1);
+      expect(notifications[0]!.title).toBe('Reminder due today');
+      expect(notifications[0]!.options?.body).toBe('Pay card');
+      expect(reminder.notifiedOn).toBe('2026-01-15');
+
+      expect(store.notifyDueReminders()).toBe(0);
+      expect(notifications).toHaveLength(1);
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('notifies overdue reminders but not future reminders', () => {
+    const originalNotification = globalThis.Notification;
+    const notifications: Array<{ title: string; options?: NotificationOptions }> = [];
+    class NotificationStub {
+      static permission: NotificationPermission = 'granted';
+      static requestPermission = vi.fn(async () => 'granted' as NotificationPermission);
+      constructor(title: string, options?: NotificationOptions) {
+        notifications.push({ title, options });
+      }
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      const overdue = store.addReminder('Late bill', '2026-01-14');
+      const future = store.addReminder('Future bill', '2026-01-16');
+
+      expect(store.notifyDueReminders()).toBe(1);
+      expect(notifications).toHaveLength(1);
+      expect(notifications[0]!.title).toBe('Overdue reminder');
+      expect(notifications[0]!.options?.body).toContain('Late bill was due on 2026-01-14');
+      expect(overdue.notifiedOn).toBe('2026-01-14');
+      expect(future.notifiedOn).toBeNull();
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('notifies a reminder that becomes due while the app stays open', () => {
+    const originalNotification = globalThis.Notification;
+    const notifications: string[] = [];
+    class NotificationStub {
+      static permission: NotificationPermission = 'granted';
+      static requestPermission = vi.fn(async () => 'granted' as NotificationPermission);
+      constructor(title: string) {
+        notifications.push(title);
+      }
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      store.addReminder('Due tomorrow', '2026-01-16');
+
+      vi.setSystemTime(new Date('2026-01-16T00:01:00'));
+      vi.advanceTimersByTime(60_000);
+
+      expect(notifications).toEqual(['Reminder due today']);
+      expect(store.reminders[0]!.notifiedOn).toBe('2026-01-16');
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('requests notification permission explicitly and notifies once granted', async () => {
+    const originalNotification = globalThis.Notification;
+    const notifications: string[] = [];
+    class NotificationStub {
+      static permission: NotificationPermission = 'default';
+      static requestPermission = vi.fn(async () => {
+        NotificationStub.permission = 'granted';
+        return 'granted' as NotificationPermission;
+      });
+      constructor(title: string) {
+        notifications.push(title);
+      }
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      store.addReminder('Pay card', '2026-01-15');
+
+      expect(store.notificationPermission).toBe('default');
+      expect(NotificationStub.requestPermission).not.toHaveBeenCalled();
+      expect(notifications).toHaveLength(0);
+
+      const permission = await store.requestNotificationPermission();
+
+      expect(permission).toBe('granted');
+      expect(NotificationStub.requestPermission).toHaveBeenCalledTimes(1);
+      expect(store.notificationPermission).toBe('granted');
+      expect(notifications).toEqual(['Reminder due today']);
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('reports denied notification permission without notifying', async () => {
+    const originalNotification = globalThis.Notification;
+    class NotificationStub {
+      static permission: NotificationPermission = 'default';
+      static requestPermission = vi.fn(async () => {
+        NotificationStub.permission = 'denied';
+        return 'denied' as NotificationPermission;
+      });
+      constructor() {
+        throw new Error('Notifications should not be constructed when denied.');
+      }
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      store.addReminder('Pay card', '2026-01-15');
+
+      await store.requestNotificationPermission();
+
+      expect(store.notificationPermission).toBe('denied');
+      expect(store.notifyDueReminders()).toBe(0);
+      expect(store.notificationError).toBe('');
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('handles browsers without the Notification API', async () => {
+    const originalNotification = globalThis.Notification;
+    vi.stubGlobal('Notification', undefined);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      store.addReminder('Pay card', '2026-01-15');
+
+      expect(store.notificationPermission).toBe('unsupported');
+      expect(await store.requestNotificationPermission()).toBe('unsupported');
+      expect(store.notifyDueReminders()).toBe(0);
+      expect(store.notificationError).toBe('');
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('stores an error when showing a notification fails', () => {
+    const originalNotification = globalThis.Notification;
+    class NotificationStub {
+      static permission: NotificationPermission = 'granted';
+      static requestPermission = vi.fn(async () => 'granted' as NotificationPermission);
+      constructor() {
+        throw new Error('Notification blocked');
+      }
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      store.addReminder('Pay card', '2026-01-15');
+
+      expect(store.notifyDueReminders()).toBe(0);
+      expect(store.notificationError).toBe('Unable to show notifications in this browser.');
+      expect(store.reminders[0]!.notifiedOn).toBeNull();
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('persists notifiedOn and hydrates it from storage', () => {
+    const originalNotification = globalThis.Notification;
+    class NotificationStub {
+      static permission: NotificationPermission = 'granted';
+      static requestPermission = vi.fn(async () => 'granted' as NotificationPermission);
+      constructor() {}
+    }
+    vi.stubGlobal('Notification', NotificationStub);
+
+    try {
+      createTestPinia();
+      const store = useReminderStore();
+      store.addReminder('Pay card', '2026-01-15');
+      store.notifyDueReminders();
+      store.$persist();
+
+      const parsed = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) as string);
+      expect(parsed[0].notifiedOn).toBe('2026-01-15');
+
+      createTestPinia();
+      const hydrated = useReminderStore();
+      expect(hydrated.reminders[0]!.notifiedOn).toBe('2026-01-15');
+    } finally {
+      vi.stubGlobal('Notification', originalNotification);
+    }
+  });
+
+  it('sanitizes a notifiedOn date that does not match the due date', () => {
+    localStorage.setItem(
+      REMINDER_STORAGE_KEY,
+      JSON.stringify([
+        {
+          ...createReminder('2026-01-20', 'Mismatched notification'),
+          notifiedOn: '2026-01-19',
+        },
+      ]),
+    );
+
+    createTestPinia();
+    const store = useReminderStore();
+
+    expect(store.reminders[0]!.notifiedOn).toBeNull();
   });
 });

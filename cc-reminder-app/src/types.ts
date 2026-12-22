@@ -10,6 +10,8 @@ export interface Reminder {
   createdAt: string;
   /** ISO 8601 date-time string for when it was completed, or null if open. */
   completedAt: string | null;
+  /** Due date (YYYY-MM-DD) for which a due notification was sent, or null. */
+  notifiedOn: string | null;
 }
 
 /** A single parsed bank-statement row. */
