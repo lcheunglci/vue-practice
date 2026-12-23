@@ -90,6 +90,8 @@ describe('BudgetView', () => {
 
     expect(store.transactions).toHaveLength(0);
     expect(wrapper.text()).toContain('No statement loaded');
+    expect(wrapper.text()).not.toContain('Spending Chart');
+    expect(wrapper.find('svg[role="img"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Spending Breakdown by Date');
 
     wrapper.unmount();
@@ -167,6 +169,30 @@ describe('BudgetView', () => {
 
     expect(store.transactions).toHaveLength(0);
     expect(wrapper.text()).toContain('No statement loaded');
+
+    wrapper.unmount();
+  });
+
+  it('renders a spending chart matching the category totals', async () => {
+    const { wrapper, store } = mountView();
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,30.00,Food
+2026-01-02,Power,20.00,Utilities`);
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Spending Chart');
+
+    const label = wrapper.get('svg[role="img"]').attributes('aria-label');
+    for (const [category, amount] of store.spendingEntries) {
+      expect(label).toContain(`${category} ${formatCurrency(amount)}`);
+    }
+
+    const legend = wrapper.get('ul[aria-label="Spending chart legend"]');
+    expect(legend.text()).toContain('Food');
+    expect(legend.text()).toContain('Utilities');
+    expect(legend.text()).toContain('60.0%');
+    expect(legend.text()).toContain('40.0%');
 
     wrapper.unmount();
   });

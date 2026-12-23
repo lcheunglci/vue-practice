@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { storeToRefs } from 'pinia';
+import SpendingChart from './components/SpendingChart.vue';
 import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
 import { formatCurrency } from './lib/format';
 import { useBudgetStore } from './stores/budget';
@@ -226,6 +227,13 @@ const clearStatement = () => {
         </v-card>
 
         <template v-else>
+          <div class="mt-6">
+            <v-card variant="outlined" class="pa-4">
+              <h3 class="text-h6 mb-4 text-center">Spending Chart</h3>
+              <SpendingChart :entries="spendingEntries" />
+            </v-card>
+          </div>
+
           <div class="mt-6">
             <v-card variant="outlined" class="pa-4 text-center">
               <h3 class="text-h6 mb-4">Spending by Category</h3>

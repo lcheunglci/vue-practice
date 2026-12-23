@@ -11,23 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add a spending chart
-
-**Why:** The app’s purpose mentions a spending pie chart, but the budget view currently shows only chips and a category list.
-
-**Scope:**
-
-- Render category totals as a pie/doughnut chart with accessible labels and values.
-- Keep the existing chips/list as a fallback or detailed view.
-- Avoid loading the chart library until the Budget tab is opened.
-
-**Files:** `src/budget-view.vue`, `package.json`, tests.
-
-**Done when:** the chart reflects the same category totals as the existing summary and renders correctly on an empty statement.
-
----
-
-## 2. Add budget filters and date ranges
+## 1. Add budget filters and date ranges
 
 **Why:** Imported statements can contain months of transactions, but the table and totals currently show everything with no way to narrow the view.
 
@@ -44,7 +28,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add reminder editing and snoozing
+## 2. Add reminder editing and snoozing
 
 **Why:** Reminders can be added, completed, reopened, and deleted, but changing a due date or description requires deleting and recreating the reminder.
 
@@ -61,7 +45,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add backup export and import
+## 3. Add backup export and import
 
 **Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
 
@@ -78,7 +62,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Improve CSV import with preview and merge/replace choice
+## 4. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -95,7 +79,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Accessibility and keyboard pass
+## 5. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -112,7 +96,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Add a loading/error fallback for the lazy budget view
+## 6. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -128,7 +112,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Refresh the README and AGENT documentation
+## 7. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -148,6 +132,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added an accessible SVG donut spending chart with a legend, matching category totals, and empty/non-positive fallbacks; it ships in the lazy-loaded Budget chunk without adding a chart library.
 - Added due-date browser notifications with explicit permission opt-in, once-per-due-date persistence, and graceful denied/unsupported states.
 - Upgraded Vite to 8.4.4 and refreshed semver-compatible dependencies; `npm audit --omit=dev` reports 0 vulnerabilities. Remaining audit findings are moderate dev-only transitive advisories through `@vue/test-utils`.
 - Generated new reminder IDs with `crypto.randomUUID()` and kept a timestamp fallback.
