@@ -28,7 +28,23 @@ For every item, the baseline expectation is:
 
 ---
 
-## 2. Add reminder editing and snoozing
+## 2. Submit the add-reminder dialog with Enter
+
+**Why:** Pressing Enter while filling out the reminder dialog should confirm it like clicking Add, avoiding a trip to the mouse.
+
+**Scope:**
+
+- Submit the reminder form on Enter when the dialog is open, matching the Add button including validation.
+- Ignore Enter when the dialog is closed and avoid double-submitting.
+- Add component tests for successful and invalid Enter submissions.
+
+**Files:** `src/reminder-view.vue`, `src/__tests__/reminder-view.spec.ts`.
+
+**Done when:** pressing Enter in the reminder dialog behaves the same as clicking Add.
+
+---
+
+## 3. Add reminder editing and snoozing
 
 **Why:** Reminders can be added, completed, reopened, and deleted, but changing a due date or description requires deleting and recreating the reminder.
 
@@ -45,7 +61,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add backup export and import
+## 4. Add backup export and import
 
 **Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
 
@@ -62,7 +78,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Improve CSV import with preview and merge/replace choice
+## 5. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -79,13 +95,13 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Accessibility and keyboard pass
+## 6. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
 **Scope:**
 
-- Use `v-form`/rules for the reminder dialog and submit on Enter.
+- Use `v-form`/rules for the reminder dialog.
 - Move focus into the dialog on open and restore it on close.
 - Add `aria-live` status regions for import progress and success/failure messages.
 - Review tab order, headings, and contrast in both views.
@@ -96,7 +112,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Add a loading/error fallback for the lazy budget view
+## 7. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -112,7 +128,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Refresh the README and AGENT documentation
+## 8. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
