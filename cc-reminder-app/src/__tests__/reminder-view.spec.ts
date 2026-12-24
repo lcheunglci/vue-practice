@@ -201,6 +201,61 @@ describe('ReminderView form flows', () => {
     wrapper.unmount();
   });
 
+  it('highlights the newly added reminder', async () => {
+    const { wrapper, store } = mountView();
+    store.addReminder('Existing bill', toDateKey(new Date()));
+    await nextTick();
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    setInput(descriptionInput, 'New bill');
+    pressEnter(descriptionInput);
+    await nextTick();
+
+    expect(store.reminders).toHaveLength(2);
+    const highlighted = wrapper.findAll('.reminder-item--added');
+    expect(highlighted).toHaveLength(1);
+    expect(highlighted[0]!.text()).toContain('New bill');
+    expect(highlighted[0]!.text()).not.toContain('Existing bill');
+
+    await waitForDialogToClose(wrapper);
+    wrapper.unmount();
+  });
+
+  it('returns focus to the Add Reminder button after adding', async () => {
+    const { wrapper } = mountView();
+    const addButton = wrapper.get('[aria-label="Add reminder"]');
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    setInput(descriptionInput, 'Pay card');
+    pressEnter(descriptionInput);
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(addButton.element);
+    });
+
+    wrapper.unmount();
+  });
+
+  it('returns focus to the Add Reminder button after cancelling', async () => {
+    const { wrapper } = mountView();
+    const addButton = wrapper.get('[aria-label="Add reminder"]');
+
+    await openAddDialog(wrapper);
+    getDialogButton('Cancel').click();
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(addButton.element);
+    });
+
+    wrapper.unmount();
+  });
+
   it('adds a reminder, closes the dialog, and renders it', async () => {
     const { wrapper, store } = mountView();
     const dueDate = toDateKey(new Date());

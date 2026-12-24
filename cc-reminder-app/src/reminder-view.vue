@@ -10,6 +10,11 @@ const selectedDateStr = ref(toDateKey(new Date()));
 const reminderDescription = ref('');
 const formError = ref('');
 const descriptionInput = ref<{ focus: () => void } | null>(null);
+const addReminderButton = ref<{ $el: HTMLElement } | null>(null);
+const highlightedReminderId = ref<string | null>(null);
+
+const ADDED_HIGHLIGHT_MS = 1500;
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
 // Reminder store (persisted to localStorage via pinia-plugin-persistedstate)
 const reminderStore = useReminderStore();
@@ -49,6 +54,16 @@ const focusDescriptionInput = async () => {
   }
 };
 
+const focusAddReminderButton = async () => {
+  await nextTick();
+  if (!showReminderModal.value) {
+    const button = addReminderButton.value?.$el;
+    if (button instanceof HTMLElement) {
+      button.focus();
+    }
+  }
+};
+
 const openReminderModal = () => {
   showReminderModal.value = true;
   // Reset form
@@ -60,6 +75,18 @@ const openReminderModal = () => {
 
 const closeReminderModal = () => {
   showReminderModal.value = false;
+  void focusAddReminderButton();
+};
+
+const highlightReminder = (id: string) => {
+  if (highlightTimer !== undefined) {
+    clearTimeout(highlightTimer);
+  }
+  highlightedReminderId.value = id;
+  highlightTimer = setTimeout(() => {
+    highlightedReminderId.value = null;
+    highlightTimer = undefined;
+  }, ADDED_HIGHLIGHT_MS);
 };
 
 const addReminder = () => {
@@ -75,7 +102,8 @@ const addReminder = () => {
     return;
   }
 
-  reminderStore.addReminder(description, selectedDateStr.value);
+  const reminder = reminderStore.addReminder(description, selectedDateStr.value);
+  highlightReminder(reminder.id);
   closeReminderModal();
 };
 
@@ -146,6 +174,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleKeyDown);
+  if (highlightTimer !== undefined) {
+    clearTimeout(highlightTimer);
+  }
 });
 </script>
 
@@ -171,14 +202,24 @@ onBeforeUnmount(() => {
       <v-card-title class="d-flex align-center">
         Upcoming Reminders
         <v-spacer />
-        <v-btn color="primary" aria-label="Add reminder" @click="openReminderModal">
+        <v-btn
+          ref="addReminderButton"
+          color="primary"
+          aria-label="Add reminder"
+          @click="openReminderModal"
+        >
           <v-icon start>$plus</v-icon>
           Add Reminder
         </v-btn>
       </v-card-title>
       <v-card-text>
         <v-list v-if="upcomingReminders.length">
-          <v-list-item v-for="reminder in upcomingReminders" :key="reminder.id">
+          <v-list-item
+            v-for="reminder in upcomingReminders"
+            :key="reminder.id"
+            class="reminder-item"
+            :class="{ 'reminder-item--added': reminder.id === highlightedReminderId }"
+          >
             <v-list-item-title>{{ reminder.description }}</v-list-item-title>
             <v-list-item-subtitle>
               {{ formatDate(reminder.date) }}
@@ -201,7 +242,12 @@ onBeforeUnmount(() => {
       <v-card-title>Overdue Reminders</v-card-title>
       <v-card-text>
         <v-list v-if="overdueReminders.length">
-          <v-list-item v-for="reminder in overdueReminders" :key="reminder.id">
+          <v-list-item
+            v-for="reminder in overdueReminders"
+            :key="reminder.id"
+            class="reminder-item"
+            :class="{ 'reminder-item--added': reminder.id === highlightedReminderId }"
+          >
             <v-list-item-title>{{ reminder.description }}</v-list-item-title>
             <v-list-item-subtitle>
               {{ formatDate(reminder.date) }}
@@ -247,7 +293,12 @@ onBeforeUnmount(() => {
       </v-card-text>
     </v-card>
 
-    <v-dialog v-model="showReminderModal" max-width="480" @after-enter="focusDescriptionInput">
+    <v-dialog
+      v-model="showReminderModal"
+      max-width="480"
+      @after-enter="focusDescriptionInput"
+      @after-leave="focusAddReminderButton"
+    >
       <v-card @keydown="handleDialogKeyDown">
         <v-card-title>Add Reminder</v-card-title>
         <v-card-text>
@@ -273,3 +324,43 @@ onBeforeUnmount(() => {
     </v-dialog>
   </v-container>
 </template>
+
+<style scoped>
+.reminder-item {
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+
+.reminder-item--added {
+  animation: reminder-added-blink 1.2s ease-out;
+}
+
+@keyframes reminder-added-blink {
+  0% {
+    border-color: rgb(var(--v-theme-primary));
+    background-color: rgba(var(--v-theme-primary), 0.12);
+  }
+
+  35% {
+    border-color: rgba(var(--v-theme-primary), 0.2);
+    background-color: transparent;
+  }
+
+  70% {
+    border-color: rgb(var(--v-theme-primary));
+    background-color: rgba(var(--v-theme-primary), 0.08);
+  }
+
+  100% {
+    border-color: transparent;
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-item--added {
+    animation: none;
+    border-color: rgb(var(--v-theme-primary));
+  }
+}
+</style>
