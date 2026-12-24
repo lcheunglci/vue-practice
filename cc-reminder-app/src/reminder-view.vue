@@ -108,6 +108,28 @@ const handleKeyDown = (e: KeyboardEvent) => {
   }
 };
 
+const handleDialogKeyDown = (event: KeyboardEvent) => {
+  if (
+    !showReminderModal.value ||
+    event.key !== 'Enter' ||
+    event.isComposing ||
+    event.defaultPrevented
+  ) {
+    return;
+  }
+
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    target.closest('button, a, textarea, [contenteditable="true"]')
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  addReminder();
+};
+
 onMounted(() => {
   document.addEventListener('keydown', handleKeyDown);
   reminderStore.checkDueReminders();
@@ -217,7 +239,7 @@ onBeforeUnmount(() => {
     </v-card>
 
     <v-dialog v-model="showReminderModal" max-width="480">
-      <v-card>
+      <v-card @keydown="handleDialogKeyDown">
         <v-card-title>Add Reminder</v-card-title>
         <v-card-text>
           <v-text-field

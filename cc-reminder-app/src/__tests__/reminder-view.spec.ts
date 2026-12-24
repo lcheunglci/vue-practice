@@ -32,6 +32,16 @@ function setInput(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function pressEnter(target: EventTarget) {
+  const event = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
 function getDialogButton(label: string): HTMLButtonElement {
   const button = Array.from(document.body.querySelectorAll('button')).find(
     (item) => item.textContent?.trim() === label,
@@ -106,6 +116,19 @@ describe('ReminderView keyboard shortcuts', () => {
 
     wrapper.unmount();
   });
+
+  it('ignores Enter when the reminder dialog is closed', async () => {
+    const { wrapper, store } = mountView();
+
+    const event = pressEnter(document.body);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(store.reminders).toHaveLength(0);
+    expect(wrapper.findComponent({ name: 'VDialog' }).props('modelValue')).toBe(false);
+
+    wrapper.unmount();
+  });
 });
 
 describe('ReminderView form flows', () => {
@@ -166,6 +189,69 @@ describe('ReminderView form flows', () => {
     expect(store.reminders[0]!.description).toBe('Pay card');
     expect(store.reminders[0]!.date).toBe(dueDate);
     expect(wrapper.text()).toContain('Pay card');
+    await waitForDialogToClose(wrapper);
+
+    wrapper.unmount();
+  });
+
+  it('adds a reminder when Enter is pressed in a field', async () => {
+    const { wrapper, store } = mountView();
+    const dueDate = toDateKey(new Date());
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    setInput(descriptionInput, 'Pay card');
+    setInput(dateInput, dueDate);
+
+    const event = pressEnter(descriptionInput);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.description).toBe('Pay card');
+    expect(store.reminders[0]!.date).toBe(dueDate);
+    expect(wrapper.text()).toContain('Pay card');
+    await waitForDialogToClose(wrapper);
+
+    wrapper.unmount();
+  });
+
+  it('shows validation when Enter is pressed with an empty description', async () => {
+    const { wrapper, store } = mountView();
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+
+    const event = pressEnter(descriptionInput);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.body.textContent).toContain('Please enter a reminder description.');
+    expect(store.reminders).toHaveLength(0);
+    expect(document.body.querySelector('input[type="date"]')).not.toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it('does not double-submit when Enter is pressed on a dialog button', async () => {
+    const { wrapper, store } = mountView();
+
+    await openAddDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    setInput(descriptionInput, 'Pay card');
+
+    const addButton = getDialogButton('Add');
+    const event = pressEnter(addButton);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(store.reminders).toHaveLength(0);
+
+    addButton.click();
+    await nextTick();
+
+    expect(store.reminders).toHaveLength(1);
     await waitForDialogToClose(wrapper);
 
     wrapper.unmount();
