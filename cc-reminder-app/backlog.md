@@ -86,7 +86,7 @@ For every item, the baseline expectation is:
 **Scope:**
 
 - Use `v-form`/rules for the reminder dialog.
-- Move focus into the dialog on open and restore it on close.
+- Restore focus to the trigger after the reminder dialog closes.
 - Add `aria-live` status regions for import progress and success/failure messages.
 - Review tab order, headings, and contrast in both views.
 
@@ -132,7 +132,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
-- Pressing Enter in the add-reminder dialog now submits the form with the same validation as the Add button, while ignoring closed dialogs and dialog buttons.
+- Pressing Enter in the add-reminder dialog now submits the form with the same validation as the Add button, while ignoring closed dialogs and dialog buttons; the description field is focused whenever the dialog opens.
 - Added an accessible SVG donut spending chart with a legend, matching category totals, and empty/non-positive fallbacks; it ships in the lazy-loaded Budget chunk without adding a chart library.
 - Added due-date browser notifications with explicit permission opt-in, once-per-due-date persistence, and graceful denied/unsupported states.
 - Upgraded Vite to 8.4.4 and refreshed semver-compatible dependencies; `npm audit --omit=dev` reports 0 vulnerabilities. Remaining audit findings are moderate dev-only transitive advisories through `@vue/test-utils`.

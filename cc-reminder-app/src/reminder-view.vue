@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
+import { computed, nextTick, ref, onMounted, onBeforeUnmount } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useReminderStore } from './stores/reminder';
 import { toDateKey } from './lib/date';
@@ -9,6 +9,7 @@ const showReminderModal = ref(false);
 const selectedDateStr = ref(toDateKey(new Date()));
 const reminderDescription = ref('');
 const formError = ref('');
+const descriptionInput = ref<{ focus: () => void } | null>(null);
 
 // Reminder store (persisted to localStorage via pinia-plugin-persistedstate)
 const reminderStore = useReminderStore();
@@ -41,12 +42,20 @@ const notificationAlertType = computed<'success' | 'info' | 'warning'>(() => {
 });
 
 // Methods
+const focusDescriptionInput = async () => {
+  await nextTick();
+  if (showReminderModal.value) {
+    descriptionInput.value?.focus();
+  }
+};
+
 const openReminderModal = () => {
   showReminderModal.value = true;
   // Reset form
   selectedDateStr.value = toDateKey(new Date());
   reminderDescription.value = '';
   formError.value = '';
+  void focusDescriptionInput();
 };
 
 const closeReminderModal = () => {
@@ -238,14 +247,16 @@ onBeforeUnmount(() => {
       </v-card-text>
     </v-card>
 
-    <v-dialog v-model="showReminderModal" max-width="480">
+    <v-dialog v-model="showReminderModal" max-width="480" @after-enter="focusDescriptionInput">
       <v-card @keydown="handleDialogKeyDown">
         <v-card-title>Add Reminder</v-card-title>
         <v-card-text>
           <v-text-field
+            ref="descriptionInput"
             v-model="reminderDescription"
             label="Description"
             placeholder="e.g. Credit card bill due"
+            autofocus
             class="mb-3"
           />
           <v-text-field v-model="selectedDateStr" label="Due date" type="date" />

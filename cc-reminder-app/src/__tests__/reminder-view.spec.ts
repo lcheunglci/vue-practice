@@ -173,6 +173,34 @@ describe('ReminderView form flows', () => {
     wrapper.unmount();
   });
 
+  it('focuses the description field whenever the add dialog opens', async () => {
+    const { wrapper } = mountView();
+
+    await openAddDialog(wrapper);
+    await vi.waitFor(() => {
+      const descriptionInput = document.body.querySelector(
+        'input[type="text"]',
+      ) as HTMLInputElement | null;
+      expect(descriptionInput).not.toBeNull();
+      expect(document.activeElement).toBe(descriptionInput);
+    });
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    await openAddDialog(wrapper);
+    await vi.waitFor(() => {
+      const descriptionInput = document.body.querySelector(
+        'input[type="text"]',
+      ) as HTMLInputElement | null;
+      expect(descriptionInput).not.toBeNull();
+      expect(document.activeElement).toBe(descriptionInput);
+    });
+
+    wrapper.unmount();
+  });
+
   it('adds a reminder, closes the dialog, and renders it', async () => {
     const { wrapper, store } = mountView();
     const dueDate = toDateKey(new Date());
