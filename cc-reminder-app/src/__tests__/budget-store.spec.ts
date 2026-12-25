@@ -188,4 +188,153 @@ not-a-date,Broken,10.00,Other
     expect(store.spendingCategories).toEqual({});
     expect(store.totalSpending).toBe(0);
   });
+
+  describe('filters', () => {
+    const statement = `Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-05,Power Bill,89.99,Utilities
+2026-02-10,Grocery Store,45.00,Food
+2026-02-15,Mystery,25.00,
+2026-03-01,Train Ticket,30.00,Transport`;
+
+    function createStoreWithStatement() {
+      createTestPinia();
+      const store = useBudgetStore();
+      store.loadFromText(statement);
+      return store;
+    }
+
+    it('filters by an inclusive date range and derives filtered totals', () => {
+      const store = createStoreWithStatement();
+
+      store.startDateFilter = '2026-01-05';
+      store.endDateFilter = '2026-02-15';
+
+      expect(store.filteredTransactions.map((row) => row.description)).toEqual([
+        'Power Bill',
+        'Grocery Store',
+        'Mystery',
+      ]);
+      expect(store.totalSpending).toBeCloseTo(159.99);
+      expect(store.categoryCount).toBe(3);
+      expect(store.transactions).toHaveLength(5);
+      expect(store.hasActiveFilters).toBe(true);
+    });
+
+    it('filters by category, including uncategorized transactions', () => {
+      const store = createStoreWithStatement();
+
+      store.categoryFilter = 'Food';
+      expect(store.filteredTransactions.map((row) => row.description)).toEqual([
+        'Groceries',
+        'Grocery Store',
+      ]);
+      expect(store.totalSpending).toBeCloseTo(195.5);
+      expect(store.spendingEntries).toEqual([['Food', 195.5]]);
+
+      store.categoryFilter = 'Uncategorized';
+      expect(store.filteredTransactions.map((row) => row.description)).toEqual(['Mystery']);
+      expect(store.totalSpending).toBe(25);
+    });
+
+    it('searches descriptions case-insensitively and trims the query', () => {
+      const store = createStoreWithStatement();
+
+      store.descriptionFilter = '  GROC ';
+
+      expect(store.filteredTransactions.map((row) => row.description)).toEqual([
+        'Groceries',
+        'Grocery Store',
+      ]);
+      expect(store.hasActiveFilters).toBe(true);
+
+      store.descriptionFilter = '   ';
+      expect(store.filteredTransactions).toHaveLength(5);
+      expect(store.hasActiveFilters).toBe(false);
+    });
+
+    it('combines description, category, and date filters without mutating transactions', () => {
+      const store = createStoreWithStatement();
+      const originalTransactions = [...store.transactions];
+      const originalRaw = JSON.stringify(store.transactions);
+
+      store.descriptionFilter = 'grocery';
+      store.categoryFilter = 'Food';
+      store.startDateFilter = '2026-02-01';
+      store.endDateFilter = '2026-12-31';
+
+      expect(store.filteredTransactions.map((row) => row.description)).toEqual(['Grocery Store']);
+      expect(store.totalSpending).toBe(45);
+      expect(store.transactions).toEqual(originalTransactions);
+      expect(JSON.stringify(store.transactions)).toBe(originalRaw);
+    });
+
+    it('lists available categories sorted and ignores invalid date filters', () => {
+      const store = createStoreWithStatement();
+
+      expect(store.availableCategories).toEqual([
+        'Food',
+        'Transport',
+        'Uncategorized',
+        'Utilities',
+      ]);
+
+      store.startDateFilter = 'not-a-date';
+      store.endDateFilter = '';
+      expect(store.hasActiveFilters).toBe(false);
+      expect(store.filteredTransactions).toHaveLength(5);
+    });
+
+    it('resets all filters and restores the full statement totals', () => {
+      const store = createStoreWithStatement();
+
+      store.descriptionFilter = 'train';
+      store.categoryFilter = 'Transport';
+      store.startDateFilter = '2026-03-01';
+      store.endDateFilter = '2026-03-31';
+      store.resetFilters();
+
+      expect(store.descriptionFilter).toBe('');
+      expect(store.categoryFilter).toBeNull();
+      expect(store.startDateFilter).toBeNull();
+      expect(store.endDateFilter).toBeNull();
+      expect(store.hasActiveFilters).toBe(false);
+      expect(store.filteredTransactions).toHaveLength(5);
+      expect(store.totalSpending).toBeCloseTo(340.49);
+    });
+
+    it('resets filters when loading or clearing the statement', () => {
+      const store = createStoreWithStatement();
+
+      store.descriptionFilter = 'train';
+      store.categoryFilter = 'Transport';
+      store.startDateFilter = '2026-03-01';
+      store.endDateFilter = '2026-03-31';
+      store.loadFromText('Date,Description,Amount,Category\n2026-04-01,Snacks,5.00,Food');
+
+      expect(store.hasActiveFilters).toBe(false);
+      expect(store.filteredTransactions).toHaveLength(1);
+
+      store.descriptionFilter = 'snacks';
+      store.clear();
+
+      expect(store.hasActiveFilters).toBe(false);
+      expect(store.filteredTransactions).toEqual([]);
+    });
+
+    it('does not persist active filters alongside transactions', () => {
+      const store = createStoreWithStatement();
+
+      store.descriptionFilter = 'train';
+      store.categoryFilter = 'Transport';
+      store.startDateFilter = '2026-03-01';
+      store.endDateFilter = '2026-03-31';
+      store.$persist();
+
+      const parsed = JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY) as string);
+      expect(Array.isArray(parsed)).toBe(true);
+      expect(parsed).toHaveLength(5);
+      expect(parsed[0].description).toBe('Groceries');
+    });
+  });
 });

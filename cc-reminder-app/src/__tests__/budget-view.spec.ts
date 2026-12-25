@@ -28,6 +28,26 @@ function findButton(wrapper: VueWrapper, label: string) {
   return button;
 }
 
+function findField(wrapper: VueWrapper, label: string) {
+  const field = wrapper
+    .findAllComponents({ name: 'VTextField' })
+    .find((item) => item.props('label') === label);
+  if (!field) {
+    throw new Error(`Field not found: ${label}`);
+  }
+  return field;
+}
+
+function findSelect(wrapper: VueWrapper, label: string) {
+  const select = wrapper
+    .findAllComponents({ name: 'VSelect' })
+    .find((item) => item.props('label') === label);
+  if (!select) {
+    throw new Error(`Select not found: ${label}`);
+  }
+  return select;
+}
+
 const OriginalFileReader = globalThis.FileReader;
 
 class MockFileReader {
@@ -319,6 +339,87 @@ describe('BudgetView', () => {
     expect(store.transactions).toHaveLength(0);
     expect(wrapper.text()).toContain('CSV import: 1 row was skipped');
     expect(wrapper.text()).not.toContain('Could not read');
+
+    wrapper.unmount();
+  });
+
+  it('filters the table, totals, and chart by description, category, and date range', async () => {
+    const { wrapper, store } = mountView();
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-05,Power Bill,89.99,Utilities
+2026-02-10,Grocery Store,45.00,Food
+2026-02-15,Mystery,25.00,
+2026-03-01,Train Ticket,30.00,Transport`);
+    await nextTick();
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(5);
+    expect(wrapper.text()).toContain('Showing 5 of 5 transactions');
+
+    findField(wrapper, 'Search descriptions').vm.$emit('update:modelValue', 'groc');
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(5);
+    expect(store.descriptionFilter).toBe('groc');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
+    expect(wrapper.text()).toContain('Showing 2 of 5 transactions');
+    expect(wrapper.text()).not.toContain('Power Bill');
+    expect(wrapper.text()).toContain(formatCurrency(195.5));
+    expect(wrapper.text()).not.toContain(formatCurrency(340.49));
+
+    const chartLabel = wrapper.get('svg[role="img"]').attributes('aria-label');
+    expect(chartLabel).toContain('Food');
+    expect(chartLabel).not.toContain('Utilities');
+
+    findSelect(wrapper, 'Category').vm.$emit('update:modelValue', 'Food');
+    findField(wrapper, 'From date').vm.$emit('update:modelValue', '2026-02-01');
+    findField(wrapper, 'To date').vm.$emit('update:modelValue', '2026-02-28');
+    await nextTick();
+
+    expect(store.categoryFilter).toBe('Food');
+    expect(store.startDateFilter).toBe('2026-02-01');
+    expect(store.endDateFilter).toBe('2026-02-28');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+    expect(wrapper.get('tbody tr').text()).toContain('Grocery Store');
+    expect(wrapper.text()).toContain(formatCurrency(45));
+    expect(wrapper.text()).toContain('Showing 1 of 5 transactions');
+
+    await findButton(wrapper, 'Clear filters').trigger('click');
+    await nextTick();
+
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.transactions).toHaveLength(5);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(5);
+    expect(wrapper.text()).toContain(formatCurrency(340.49));
+
+    wrapper.unmount();
+  });
+
+  it('shows an empty state when no transactions match and can clear filters', async () => {
+    const { wrapper, store } = mountView();
+
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-05,Power Bill,89.99,Utilities`);
+    await nextTick();
+
+    store.descriptionFilter = 'does not exist';
+    await nextTick();
+
+    expect(wrapper.text()).toContain('No transactions match your filters');
+    expect(wrapper.text()).toContain('Showing 0 of 2 transactions');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+    expect(wrapper.find('svg[role="img"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain(formatCurrency(240.49));
+
+    await findButton(wrapper, 'Clear filters').trigger('click');
+    await nextTick();
+
+    expect(store.descriptionFilter).toBe('');
+    expect(wrapper.text()).not.toContain('No transactions match your filters');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
+    expect(wrapper.text()).toContain(formatCurrency(240.49));
 
     wrapper.unmount();
   });

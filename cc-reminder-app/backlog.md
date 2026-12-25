@@ -11,24 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add budget filters and date ranges
-
-**Why:** Imported statements can contain months of transactions, but the table and totals currently show everything with no way to narrow the view.
-
-**Scope:**
-
-- Add a date-range filter and category filter for the transaction table and totals.
-- Add a description search field.
-- Make the active filters clearable and show an empty state when nothing matches.
-- Keep imported data unchanged when filters are applied.
-
-**Files:** `src/budget-view.vue`, `src/stores/budget.ts`, tests.
-
-**Done when:** users can narrow the displayed statement without altering the persisted data.
-
----
-
-## 2. Add reminder editing and snoozing
+## 1. Add reminder editing and snoozing
 
 **Why:** Reminders can be added, completed, reopened, and deleted, but changing a due date or description requires deleting and recreating the reminder.
 
@@ -45,7 +28,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add backup export and import
+## 2. Add backup export and import
 
 **Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
 
@@ -62,7 +45,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Improve CSV import with preview and merge/replace choice
+## 3. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -79,7 +62,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Accessibility and keyboard pass
+## 4. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -95,7 +78,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Add a loading/error fallback for the lazy budget view
+## 5. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -111,7 +94,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Refresh the README and AGENT documentation
+## 6. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -131,6 +114,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added budget description search, category, and date-range filters that narrow the table, chart, category totals, and spending summary; filters are clearable, show an empty state when nothing matches, and never mutate or persist changes to the loaded transactions.
 - Pressing Enter in the add-reminder dialog now submits the form with the same validation as the Add button, while ignoring closed dialogs and dialog buttons; the description field is focused whenever the dialog opens, focus returns to the Add Reminder button after closing, and newly added reminders briefly highlight with a border-color blink animation.
 - Added an accessible SVG donut spending chart with a legend, matching category totals, and empty/non-positive fallbacks; it ships in the lazy-loaded Budget chunk without adding a chart library.
 - Added due-date browser notifications with explicit permission opt-in, once-per-due-date persistence, and graceful denied/unsupported states.

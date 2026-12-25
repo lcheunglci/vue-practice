@@ -12,6 +12,13 @@ const {
   transactions: csvData,
   csvErrors,
   csvError,
+  descriptionFilter,
+  categoryFilter,
+  startDateFilter,
+  endDateFilter,
+  filteredTransactions,
+  availableCategories,
+  hasActiveFilters,
   totalSpending,
   categoryCount,
   spendingEntries,
@@ -210,7 +217,7 @@ const clearStatement = () => {
           <v-card class="mb-4 pa-4" width="200">
             <h3 class="text-h6 font-weight-light mb-2">Transactions</h3>
             <p class="text-h4 font-weight-bold text-info">
-              {{ csvData.length }}
+              {{ filteredTransactions.length }}
             </p>
           </v-card>
         </div>
@@ -227,33 +234,99 @@ const clearStatement = () => {
         </v-card>
 
         <template v-else>
-          <div class="mt-6">
-            <v-card variant="outlined" class="pa-4">
-              <h3 class="text-h6 mb-4 text-center">Spending Chart</h3>
-              <SpendingChart :entries="spendingEntries" />
-            </v-card>
-          </div>
-
-          <div class="mt-6">
-            <v-card variant="outlined" class="pa-4 text-center">
-              <h3 class="text-h6 mb-4">Spending by Category</h3>
-              <div class="d-flex flex-wrap justify-center gap-3">
-                <v-chip
-                  v-for="[category, amount] in spendingEntries"
-                  :key="category"
-                  color="primary"
-                  variant="outlined"
-                  class="ma-1"
-                >
-                  {{ category }}: {{ formatCurrency(amount) }}
-                </v-chip>
+          <v-card variant="outlined" class="mt-6">
+            <v-card-title>Filter Transactions</v-card-title>
+            <v-card-text>
+              <v-row dense>
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="descriptionFilter"
+                    label="Search descriptions"
+                    clearable
+                    hide-details
+                  />
+                </v-col>
+                <v-col cols="12" sm="6" md="3">
+                  <v-select
+                    v-model="categoryFilter"
+                    :items="availableCategories"
+                    label="Category"
+                    clearable
+                    hide-details
+                  />
+                </v-col>
+                <v-col cols="6" sm="3" md="2">
+                  <v-text-field
+                    v-model="startDateFilter"
+                    label="From date"
+                    type="date"
+                    clearable
+                    hide-details
+                  />
+                </v-col>
+                <v-col cols="6" sm="3" md="2">
+                  <v-text-field
+                    v-model="endDateFilter"
+                    label="To date"
+                    type="date"
+                    clearable
+                    hide-details
+                  />
+                </v-col>
+              </v-row>
+              <div class="d-flex align-center flex-wrap ga-2 mt-4">
+                <span class="text-body-2 text-medium-emphasis">
+                  Showing {{ filteredTransactions.length }} of {{ csvData.length }} transactions
+                </span>
+                <v-spacer />
+                <v-btn v-if="hasActiveFilters" variant="text" @click="budgetStore.resetFilters()">
+                  Clear filters
+                </v-btn>
               </div>
-            </v-card>
-          </div>
+            </v-card-text>
+          </v-card>
+
+          <v-card
+            v-if="filteredTransactions.length === 0"
+            variant="outlined"
+            class="mt-6 pa-4 text-center"
+          >
+            <h3 class="text-h6 mb-2">No transactions match your filters</h3>
+            <p class="text-body-2 text-grey-darken-1 mb-4">
+              Try adjusting or clearing the active filters.
+            </p>
+            <v-btn color="secondary" @click="budgetStore.resetFilters()">Clear filters</v-btn>
+          </v-card>
+
+          <template v-else>
+            <div class="mt-6">
+              <v-card variant="outlined" class="pa-4">
+                <h3 class="text-h6 mb-4 text-center">Spending Chart</h3>
+                <SpendingChart :entries="spendingEntries" />
+              </v-card>
+            </div>
+
+            <div class="mt-6">
+              <v-card variant="outlined" class="pa-4 text-center">
+                <h3 class="text-h6 mb-4">Spending by Category</h3>
+                <div class="d-flex flex-wrap justify-center gap-3">
+                  <v-chip
+                    v-for="[category, amount] in spendingEntries"
+                    :key="category"
+                    color="primary"
+                    variant="outlined"
+                    class="ma-1"
+                  >
+                    {{ category }}: {{ formatCurrency(amount) }}
+                  </v-chip>
+                </div>
+              </v-card>
+            </div>
+          </template>
 
           <v-card class="mt-6">
             <v-card-title>Spending Categories</v-card-title>
-            <v-card-text>
+            <v-card-text v-if="filteredTransactions.length > 0">
               <v-list>
                 <v-list-item v-for="[category, amount] in spendingEntries" :key="category">
                   <v-list-item-title>{{ category }}</v-list-item-title>
@@ -309,7 +382,7 @@ const clearStatement = () => {
       </v-card-text>
     </v-card>
 
-    <v-card v-if="csvData.length > 0" class="mt-6">
+    <v-card v-if="filteredTransactions.length > 0" class="mt-6">
       <v-card-title>Spending Breakdown by Date</v-card-title>
       <v-card-text>
         <v-table density="compact">
@@ -322,7 +395,7 @@ const clearStatement = () => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(row, index) in csvData" :key="index">
+            <tr v-for="(row, index) in filteredTransactions" :key="index">
               <td>{{ row.date }}</td>
               <td>{{ row.description }}</td>
               <td
