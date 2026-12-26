@@ -176,6 +176,27 @@ not-a-date,Broken,10.00,Other
     expect(store.categoryCount).toBe(3);
   });
 
+  it('replaces transactions from a backup and resets filters and errors', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Old row,10.00,Food
+not-a-date,Broken,5.00,Food`);
+    store.descriptionFilter = 'old';
+    store.categoryFilter = 'Food';
+
+    const restored = [
+      { date: '2026-02-01', description: 'Restored row', amount: 42.5, category: 'Utilities' },
+    ];
+    store.replaceTransactions(restored);
+
+    expect(store.transactions).toEqual(restored);
+    expect(store.csvErrors).toEqual([]);
+    expect(store.csvError).toBe('');
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.totalSpending).toBe(42.5);
+  });
+
   it('clears transactions and errors', () => {
     createTestPinia();
     const store = useBudgetStore();

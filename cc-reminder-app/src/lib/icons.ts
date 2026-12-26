@@ -3,13 +3,16 @@ import {
   mdiChartPie,
   mdiCheck,
   mdiClockPlusOutline,
+  mdiDatabaseOutline,
   mdiDelete,
+  mdiDownload,
   mdiFileDelimited,
   mdiFileDocumentOutline,
   mdiHome,
   mdiPencilOutline,
   mdiPlus,
   mdiUndo,
+  mdiUpload,
 } from '@mdi/js';
 
 /**
@@ -28,4 +31,7 @@ export const iconAliases = {
   chartPie: mdiChartPie,
   fileCsv: mdiFileDelimited,
   fileDocumentOutline: mdiFileDocumentOutline,
+  databaseOutline: mdiDatabaseOutline,
+  download: mdiDownload,
+  upload: mdiUpload,
 };

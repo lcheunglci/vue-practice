@@ -44,6 +44,20 @@ describe('App', () => {
     });
   });
 
+  it('shows the backup view when its tab is clicked', async () => {
+    const wrapper = mountApp();
+
+    const backupTab = wrapper.findAll('.v-tab').find((tab) => tab.text().includes('Backup'));
+    expect(backupTab).toBeTruthy();
+
+    await backupTab!.trigger('click');
+    await flushPromises();
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Backup & Restore');
+    });
+  });
+
   it('scrolls back to the top when the home button is clicked', async () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     const wrapper = mountApp();

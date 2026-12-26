@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref } from 'vue';
 import type { Reminder } from '../types';
-import { addDaysToDateKey, isValidDateKey, toDateKey } from '../lib/date';
+import { addDaysToDateKey, toDateKey } from '../lib/date';
+import { normalizeDate, normalizePersistedReminders } from '../lib/validation';
 
 /** Number of days ahead that count as "upcoming". */
 const UPCOMING_WINDOW_DAYS = 7;
@@ -9,14 +10,8 @@ const UPCOMING_WINDOW_DAYS = 7;
 /** How often to check whether the local calendar day has changed. */
 const TODAY_CHECK_INTERVAL_MS = 60_000;
 
-const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Legacy storage key, kept so existing reminders keep loading. */
 export const REMINDER_STORAGE_KEY = 'cc-reminders';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Prefer UUIDs, with a fallback for environments without Web Crypto. */
 function createReminderId(): string {
@@ -37,61 +32,6 @@ function getNotificationPermission(): NotificationPermissionState {
   return permission === 'granted' || permission === 'denied' || permission === 'default'
     ? permission
     : 'unsupported';
-}
-
-/**
- * Normalize a stored date to YYYY-MM-DD. Older versions stored ISO timestamps
- * at local midnight, so convert those using local time rather than slicing.
- */
-function normalizeDate(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  if (DATE_ONLY_REGEX.test(value)) return isValidDateKey(value) ? value : null;
-
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : toDateKey(parsed);
-}
-
-function normalizeReminder(value: unknown): Reminder | null {
-  if (!isRecord(value)) return null;
-
-  const { id, date, description, createdAt, completedAt, notifiedOn } = value;
-  if (typeof id !== 'string' || id.trim() === '') return null;
-  if (typeof description !== 'string' || description.trim() === '') return null;
-
-  const normalizedDate = normalizeDate(date);
-  if (!normalizedDate) return null;
-
-  // Treat missing or invalid completion timestamps as open reminders.
-  const normalizedCompletedAt =
-    typeof completedAt === 'string' &&
-    completedAt.trim() !== '' &&
-    !Number.isNaN(new Date(completedAt).getTime())
-      ? completedAt
-      : null;
-
-  // Only keep a notification marker that still matches the current due date.
-  const normalizedNotifiedOn = notifiedOn === normalizedDate ? normalizedDate : null;
-
-  return {
-    id,
-    date: normalizedDate,
-    description,
-    createdAt: typeof createdAt === 'string' ? createdAt : '',
-    completedAt: normalizedCompletedAt,
-    notifiedOn: normalizedNotifiedOn,
-  };
-}
-
-function normalizePersistedReminders(value: unknown): Reminder[] {
-  const entries = Array.isArray(value)
-    ? value
-    : isRecord(value) && Array.isArray(value.reminders)
-      ? value.reminders
-      : [];
-
-  return entries
-    .map((entry) => normalizeReminder(entry))
-    .filter((entry): entry is Reminder => entry !== null);
 }
 
 export const useReminderStore = defineStore(
@@ -319,6 +259,12 @@ export const useReminderStore = defineStore(
       reminders.value = reminders.value.filter((reminder) => reminder.id !== id);
     }
 
+    /** Replace all reminders, e.g. when restoring a validated backup. */
+    function replaceReminders(nextReminders: Reminder[]): void {
+      reminders.value = normalizePersistedReminders(nextReminders);
+      notificationError.value = '';
+    }
+
     function clearReminders(): void {
       reminders.value = [];
     }
@@ -336,6 +282,7 @@ export const useReminderStore = defineStore(
       completeReminder,
       reopenReminder,
       deleteReminder,
+      replaceReminders,
       clearReminders,
       refreshToday,
       refreshNotificationPermission,

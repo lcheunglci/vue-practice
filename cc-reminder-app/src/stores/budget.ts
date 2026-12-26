@@ -3,36 +3,10 @@ import { computed, ref } from 'vue';
 import type { Transaction } from '../types';
 import { aggregateByCategory, parseCSV, summarizeErrors, UNCATEGORIZED_CATEGORY } from '../lib/csv';
 import { isValidDateKey } from '../lib/date';
+import { normalizePersistedTransactions } from '../lib/validation';
 
 /** Storage key for the persisted budget statement. */
 export const BUDGET_STORAGE_KEY = 'cc-budget';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function normalizeTransaction(value: unknown): Transaction | null {
-  if (!isRecord(value)) return null;
-
-  const { date, description, amount, category } = value;
-  if (!isValidDateKey(date)) return null;
-  if (typeof amount !== 'number' || !Number.isFinite(amount)) return null;
-  if (typeof description !== 'string' || typeof category !== 'string') return null;
-
-  return { date, description, amount, category };
-}
-
-function normalizePersistedTransactions(value: unknown): Transaction[] {
-  const rows = Array.isArray(value)
-    ? value
-    : isRecord(value) && Array.isArray(value.transactions)
-      ? value.transactions
-      : [];
-
-  return rows
-    .map((row) => normalizeTransaction(row))
-    .filter((row): row is Transaction => row !== null);
-}
 
 export const useBudgetStore = defineStore(
   'budget',
@@ -121,6 +95,13 @@ export const useBudgetStore = defineStore(
       resetFilters();
     }
 
+    /** Replace all transactions, e.g. when restoring a validated backup. */
+    function replaceTransactions(nextTransactions: Transaction[]): void {
+      transactions.value = normalizePersistedTransactions(nextTransactions);
+      csvErrors.value = [];
+      resetFilters();
+    }
+
     function clear(): void {
       transactions.value = [];
       csvErrors.value = [];
@@ -144,6 +125,7 @@ export const useBudgetStore = defineStore(
       spendingEntries,
       resetFilters,
       loadFromText,
+      replaceTransactions,
       clear,
     };
   },

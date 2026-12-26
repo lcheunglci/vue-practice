@@ -11,24 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add backup export and import
-
-**Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
-
-**Scope:**
-
-- Export both stores to a single JSON backup file.
-- Import a backup with schema validation and a clear confirmation before replacing current data.
-- Reuse the persisted-state validation helpers so malformed backups are rejected safely.
-- Include a version field for future migrations.
-
-**Files:** `src/App.vue` or a new settings view, `src/lib/backup.ts`, store tests.
-
-**Done when:** a user can export, clear, and restore reminders and transactions without data corruption.
-
----
-
-## 2. Improve CSV import with preview and merge/replace choice
+## 1. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -45,7 +28,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Accessibility and keyboard pass
+## 2. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -61,7 +44,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add a loading/error fallback for the lazy budget view
+## 3. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -77,7 +60,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Refresh the README and AGENT documentation
+## 4. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -97,6 +80,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added a Backup tab that exports reminders and budget transactions as a versioned JSON file (version 1), validates imported backups with the shared persisted-state normalization helpers, rejects malformed files or entries safely, and requires confirmation before replacing current data.
 - Added reminder editing through the shared reminder dialog and one-day/one-week snoozing actions that preserve reminder identity and completion state, reset due-notification markers when rescheduled, and use today as the snooze base for overdue reminders.
 - Added budget description search, category, and date-range filters that narrow the table, chart, category totals, and spending summary; filters are clearable, show an empty state when nothing matches, and never mutate or persist changes to the loaded transactions.
 - Pressing Enter in the add-reminder dialog now submits the form with the same validation as the Add button, while ignoring closed dialogs and dialog buttons; the description field is focused whenever the dialog opens, focus returns to the Add Reminder button after closing, and newly added reminders briefly highlight with a border-color blink animation.

@@ -349,6 +349,28 @@ describe('Reminder store', () => {
     expect(store.completedReminders.map((item) => item.description)).toEqual(['Second', 'First']);
   });
 
+  it('replaces reminders with validated backup data', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    store.addReminder('Old reminder', '2026-01-20');
+
+    const restored: Reminder = {
+      id: 'backup-reminder',
+      date: '2026-01-22',
+      description: 'Restored reminder',
+      createdAt: '2026-01-15T12:00:00.000Z',
+      completedAt: '2026-01-16T12:00:00.000Z',
+      notifiedOn: '2026-01-22',
+    };
+    store.replaceReminders([restored]);
+
+    expect(store.reminders).toEqual([restored]);
+    expect(store.completedReminders).toHaveLength(1);
+    expect(store.reminders[0]!.notifiedOn).toBe('2026-01-22');
+    store.$persist();
+    expect(JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) as string)).toEqual([restored]);
+  });
+
   it('persists only the reminders array under the legacy key', () => {
     createTestPinia();
     const store = useReminderStore();

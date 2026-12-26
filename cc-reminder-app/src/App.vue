@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue';
 import ReminderView from './reminder-view.vue';
+import BackupView from './backup-view.vue';
 import 'vuetify/styles';
 
 // The budget view pulls in the CSV parser, so only load it when its tab
@@ -34,6 +35,10 @@ function scrollToTop(): void {
           <v-icon start>$chartPie</v-icon>
           Budget
         </v-tab>
+        <v-tab value="backup">
+          <v-icon start>$databaseOutline</v-icon>
+          Backup
+        </v-tab>
       </v-tabs>
 
       <v-window v-model="tab">
@@ -42,6 +47,9 @@ function scrollToTop(): void {
         </v-window-item>
         <v-window-item value="budget">
           <BudgetView />
+        </v-window-item>
+        <v-window-item value="backup">
+          <BackupView />
         </v-window-item>
       </v-window>
     </v-main>
