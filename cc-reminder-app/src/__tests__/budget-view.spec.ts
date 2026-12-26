@@ -4,6 +4,7 @@ import { createVuetify } from 'vuetify';
 import { nextTick } from 'vue';
 import BudgetView from '../budget-view.vue';
 import { formatCurrency } from '../lib/format';
+import { toDateKey } from '../lib/date';
 import { useBudgetStore } from '../stores/budget';
 import { createTestPinia } from './helpers';
 
@@ -46,6 +47,62 @@ function findSelect(wrapper: VueWrapper, label: string) {
     throw new Error(`Select not found: ${label}`);
   }
   return select;
+}
+
+function getTransactionDialog(wrapper: VueWrapper) {
+  const dialog = wrapper.findAllComponents({ name: 'VDialog' })[1];
+  if (!dialog) {
+    throw new Error('Transaction dialog not found');
+  }
+  return dialog;
+}
+
+function findTransactionField(wrapper: VueWrapper, label: string) {
+  const field = getTransactionDialog(wrapper)
+    .findAllComponents({ name: 'VTextField' })
+    .find((item) => item.props('label') === label);
+  if (!field) {
+    throw new Error(`Transaction field not found: ${label}`);
+  }
+  return field;
+}
+
+function getDialogButton(label: string): HTMLButtonElement {
+  const button = Array.from(document.body.querySelectorAll('button')).find(
+    (item) => item.textContent?.trim() === label,
+  );
+  if (!button) {
+    throw new Error(`Dialog button not found: ${label}`);
+  }
+  return button;
+}
+
+async function openAddTransactionDialog(wrapper: VueWrapper) {
+  await wrapper.get('[aria-label="Add transaction"]').trigger('click');
+  await vi.waitFor(() => {
+    expect(getTransactionDialog(wrapper).props('modelValue')).toBe(true);
+    expect(
+      wrapper
+        .findAllComponents({ name: 'VTextField' })
+        .some((item) => item.props('label') === 'Description'),
+    ).toBe(true);
+  });
+}
+
+async function waitForTransactionDialogToClose(wrapper: VueWrapper) {
+  await vi.waitFor(() => {
+    expect(getTransactionDialog(wrapper).props('modelValue')).toBe(false);
+  });
+}
+
+function pressEnter(target: EventTarget) {
+  const event = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
 }
 
 const OriginalFileReader = globalThis.FileReader;
@@ -420,6 +477,110 @@ describe('BudgetView', () => {
     expect(wrapper.text()).not.toContain('No transactions match your filters');
     expect(wrapper.findAll('tbody tr')).toHaveLength(2);
     expect(wrapper.text()).toContain(formatCurrency(240.49));
+
+    wrapper.unmount();
+  });
+
+  it('adds a transaction manually and updates totals and table', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    await nextTick();
+    store.descriptionFilter = 'no-match';
+    await nextTick();
+
+    await openAddTransactionDialog(wrapper);
+    expect(findTransactionField(wrapper, 'Date').props('modelValue')).toBe(toDateKey(new Date()));
+
+    findTransactionField(wrapper, 'Description').vm.$emit('update:modelValue', '  Coffee  ');
+    findTransactionField(wrapper, 'Amount').vm.$emit('update:modelValue', ' 12.50 ');
+    findTransactionField(wrapper, 'Category').vm.$emit('update:modelValue', '  Food  ');
+    findTransactionField(wrapper, 'Date').vm.$emit('update:modelValue', '2026-01-03');
+    await nextTick();
+    getDialogButton('Add').click();
+    await nextTick();
+    await waitForTransactionDialogToClose(wrapper);
+
+    expect(store.transactions).toEqual([
+      { date: '2026-01-01', description: 'Existing', amount: 10, category: 'Food' },
+      { date: '2026-01-03', description: 'Coffee', amount: 12.5, category: 'Food' },
+    ]);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.totalSpending).toBe(22.5);
+    expect(wrapper.text()).toContain('Coffee');
+    expect(wrapper.text()).toContain(formatCurrency(22.5));
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
+
+    wrapper.unmount();
+  });
+
+  it('validates manual transaction fields', async () => {
+    const { wrapper, store } = mountView();
+
+    await openAddTransactionDialog(wrapper);
+    getDialogButton('Add').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please enter a transaction description.');
+    expect(store.transactions).toHaveLength(0);
+
+    findTransactionField(wrapper, 'Description').vm.$emit('update:modelValue', 'Coffee');
+    findTransactionField(wrapper, 'Amount').vm.$emit('update:modelValue', 'abc');
+    await nextTick();
+    getDialogButton('Add').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain(
+      'Please enter a valid amount (for example, 12.50).',
+    );
+    expect(store.transactions).toHaveLength(0);
+
+    findTransactionField(wrapper, 'Amount').vm.$emit('update:modelValue', '4.50');
+    findTransactionField(wrapper, 'Date').vm.$emit('update:modelValue', '');
+    await nextTick();
+    getDialogButton('Add').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please select a valid transaction date.');
+    expect(store.transactions).toHaveLength(0);
+    expect(getTransactionDialog(wrapper).props('modelValue')).toBe(true);
+
+    wrapper.unmount();
+  });
+
+  it('focuses the description and submits a manual uncategorized transaction with Enter', async () => {
+    const { wrapper, store } = mountView();
+
+    await openAddTransactionDialog(wrapper);
+    await vi.waitFor(() => {
+      const input = document.body.querySelector(
+        'input[placeholder="e.g. Coffee"]',
+      ) as HTMLInputElement | null;
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+
+    findTransactionField(wrapper, 'Description').vm.$emit('update:modelValue', 'Mystery');
+    findTransactionField(wrapper, 'Amount').vm.$emit('update:modelValue', '5');
+    await nextTick();
+
+    const input = document.body.querySelector(
+      'input[placeholder="e.g. Coffee"]',
+    ) as HTMLInputElement;
+    const event = pressEnter(input);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(store.transactions).toEqual([
+      {
+        date: toDateKey(new Date()),
+        description: 'Mystery',
+        amount: 5,
+        category: '',
+      },
+    ]);
+    expect(store.spendingCategories).toEqual({ Uncategorized: 5 });
+    expect(wrapper.text()).toContain('Uncategorized');
+    await waitForTransactionDialogToClose(wrapper);
 
     wrapper.unmount();
   });

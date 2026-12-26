@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import type { Transaction } from '../types';
 import { aggregateByCategory, parseCSV, summarizeErrors, UNCATEGORIZED_CATEGORY } from '../lib/csv';
 import { isValidDateKey } from '../lib/date';
-import { normalizePersistedTransactions } from '../lib/validation';
+import { normalizePersistedTransactions, normalizeTransaction } from '../lib/validation';
 
 /** Storage key for the persisted budget statement. */
 export const BUDGET_STORAGE_KEY = 'cc-budget';
@@ -84,6 +84,24 @@ export const useBudgetStore = defineStore(
       endDateFilter.value = null;
     }
 
+    /** Add a single manually entered transaction to the current statement. */
+    function addTransaction(transaction: Transaction): Transaction {
+      const normalized = normalizeTransaction({
+        date: transaction.date,
+        description: transaction.description.trim(),
+        amount: transaction.amount,
+        category: transaction.category.trim(),
+      });
+      if (!normalized) {
+        throw new Error('Invalid transaction.');
+      }
+
+      transactions.value.push(normalized);
+      // Make sure the new entry is immediately visible even if filters were active.
+      resetFilters();
+      return normalized;
+    }
+
     /**
      * Replace the current statement with the result of parsing CSV text.
      * Valid rows are kept and every skipped row is reported.
@@ -124,6 +142,7 @@ export const useBudgetStore = defineStore(
       categoryCount,
       spendingEntries,
       resetFilters,
+      addTransaction,
       loadFromText,
       replaceTransactions,
       clear,

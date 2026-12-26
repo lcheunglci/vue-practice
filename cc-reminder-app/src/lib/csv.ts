@@ -13,6 +13,14 @@ const AMOUNT_REGEX = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 const MIN_COLUMNS = 3;
 const CSV_FIELDS = ['Date', 'Description', 'Amount', 'Category'];
 
+/** Parse an amount field using the same strict rules as CSV import. */
+export function parseAmountText(value: string): number | null {
+  const text = value.trim();
+  if (!AMOUNT_REGEX.test(text)) return null;
+  const amount = Number(text);
+  return Number.isFinite(amount) ? amount : null;
+}
+
 /**
  * Parse CSV text in the format: Date,Description,Amount,Category
  * - Uses Papa Parse so quoted fields, embedded commas, escaped quotes and CRLF
@@ -61,9 +69,8 @@ export function parseCSV(text: string): ParseResult {
       continue;
     }
 
-    const amountText = (values[2] ?? '').trim();
-    const amount = Number(amountText);
-    if (!AMOUNT_REGEX.test(amountText) || !Number.isFinite(amount)) {
+    const amount = parseAmountText(values[2] ?? '');
+    if (amount === null) {
       errors.push(`Line ${lineNumber}: Invalid amount (must be a number)`);
       continue;
     }

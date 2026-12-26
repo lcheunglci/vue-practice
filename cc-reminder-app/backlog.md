@@ -80,6 +80,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added manual budget transaction entry through an Add transaction dialog with shared amount/date validation, optional categories, filter reset so the new entry is visible, and persistence/export/backup support.
 - Added a Backup tab that exports reminders and budget transactions as a versioned JSON file (version 1), validates imported backups with the shared persisted-state normalization helpers, rejects malformed files or entries safely, and requires confirmation before replacing current data.
 - Added reminder editing through the shared reminder dialog and one-day/one-week snoozing actions that preserve reminder identity and completion state, reset due-notification markers when rescheduled, and use today as the snooze base for overdue reminders.
 - Added budget description search, category, and date-range filters that narrow the table, chart, category totals, and spending summary; filters are clearable, show an empty state when nothing matches, and never mutate or persist changes to the loaded transactions.

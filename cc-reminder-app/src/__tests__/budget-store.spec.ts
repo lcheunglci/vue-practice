@@ -176,6 +176,94 @@ not-a-date,Broken,10.00,Other
     expect(store.categoryCount).toBe(3);
   });
 
+  it('adds a trimmed manual transaction and updates totals', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+
+    const added = store.addTransaction({
+      date: '2026-01-03',
+      description: '  Coffee  ',
+      amount: 4.5,
+      category: '  Food  ',
+    });
+
+    expect(added).toEqual({
+      date: '2026-01-03',
+      description: 'Coffee',
+      amount: 4.5,
+      category: 'Food',
+    });
+    expect(store.transactions).toHaveLength(2);
+    expect(store.totalSpending).toBe(14.5);
+    expect(store.spendingCategories).toEqual({ Food: 14.5 });
+    store.$persist();
+    const persisted = JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY) as string);
+    expect(persisted).toHaveLength(2);
+    expect(persisted[1].description).toBe('Coffee');
+  });
+
+  it('buckets a manual transaction with no category under Uncategorized', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+
+    store.addTransaction({
+      date: '2026-01-03',
+      description: 'Mystery',
+      amount: 5,
+      category: '   ',
+    });
+
+    expect(store.transactions[0]!.category).toBe('');
+    expect(store.spendingCategories).toEqual({ Uncategorized: 5 });
+    expect(store.totalSpending).toBe(5);
+  });
+
+  it('clears active filters when adding a manual transaction', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    store.descriptionFilter = 'no-match';
+    store.categoryFilter = 'Food';
+    store.startDateFilter = '2026-02-01';
+
+    store.addTransaction({
+      date: '2026-01-03',
+      description: 'Coffee',
+      amount: 4.5,
+      category: 'Food',
+    });
+
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.filteredTransactions.map((row) => row.description)).toEqual([
+      'Existing',
+      'Coffee',
+    ]);
+  });
+
+  it('rejects an invalid manual transaction without changing data', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+
+    expect(() =>
+      store.addTransaction({
+        date: '2026-02-31',
+        description: 'Broken date',
+        amount: 5,
+        category: '',
+      }),
+    ).toThrow('Invalid transaction.');
+    expect(() =>
+      store.addTransaction({
+        date: '2026-01-03',
+        description: 'Broken amount',
+        amount: Number.NaN,
+        category: '',
+      }),
+    ).toThrow('Invalid transaction.');
+    expect(store.transactions).toHaveLength(0);
+  });
+
   it('replaces transactions from a backup and resets filters and errors', () => {
     createTestPinia();
     const store = useBudgetStore();

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import SpendingChart from './components/SpendingChart.vue';
-import { transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
+import { parseAmountText, transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
+import { isValidDateKey, toDateKey } from './lib/date';
 import { formatCurrency } from './lib/format';
 import { useBudgetStore } from './stores/budget';
 
@@ -28,6 +29,15 @@ const showClearDialog = ref(false);
 const isImporting = ref(false);
 const importError = ref('');
 const selectedFiles = ref<File | File[] | null>(null);
+
+const showTransactionDialog = ref(false);
+const transactionDate = ref(toDateKey(new Date()));
+const transactionDescription = ref('');
+const transactionAmount = ref('');
+const transactionCategory = ref('');
+const transactionFormError = ref('');
+const transactionDescriptionInput = ref<{ focus: () => void } | null>(null);
+const addTransactionButton = ref<{ $el: HTMLElement } | null>(null);
 
 const MAX_CSV_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -194,12 +204,112 @@ const clearStatement = () => {
   importError.value = '';
   showClearDialog.value = false;
 };
+
+const focusTransactionDescription = async () => {
+  await nextTick();
+  if (showTransactionDialog.value) {
+    transactionDescriptionInput.value?.focus();
+  }
+};
+
+const focusAddTransactionButton = async () => {
+  await nextTick();
+  if (!showTransactionDialog.value) {
+    const button = addTransactionButton.value?.$el;
+    if (button instanceof HTMLElement) {
+      button.focus();
+    }
+  }
+};
+
+const openTransactionModal = () => {
+  transactionDate.value = toDateKey(new Date());
+  transactionDescription.value = '';
+  transactionAmount.value = '';
+  transactionCategory.value = '';
+  transactionFormError.value = '';
+  showTransactionDialog.value = true;
+  void focusTransactionDescription();
+};
+
+const closeTransactionModal = () => {
+  showTransactionDialog.value = false;
+  void focusAddTransactionButton();
+};
+
+const addTransaction = () => {
+  const description = transactionDescription.value.trim();
+
+  if (!description) {
+    transactionFormError.value = 'Please enter a transaction description.';
+    return;
+  }
+
+  if (!isValidDateKey(transactionDate.value)) {
+    transactionFormError.value = 'Please select a valid transaction date.';
+    return;
+  }
+
+  const amount = parseAmountText(transactionAmount.value);
+  if (amount === null) {
+    transactionFormError.value = 'Please enter a valid amount (for example, 12.50).';
+    return;
+  }
+
+  try {
+    budgetStore.addTransaction({
+      date: transactionDate.value,
+      description,
+      amount,
+      category: transactionCategory.value.trim(),
+    });
+  } catch {
+    transactionFormError.value = 'Could not add this transaction. Please try again.';
+    return;
+  }
+
+  closeTransactionModal();
+};
+
+const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
+  if (
+    !showTransactionDialog.value ||
+    event.key !== 'Enter' ||
+    event.isComposing ||
+    event.defaultPrevented
+  ) {
+    return;
+  }
+
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    target.closest('button, a, textarea, [contenteditable="true"]')
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  addTransaction();
+};
 </script>
 
 <template>
   <v-container class="mt-6">
     <v-card class="mb-6">
-      <v-card-title>Budget Overview</v-card-title>
+      <v-card-title class="d-flex align-center flex-wrap ga-2">
+        Budget Overview
+        <v-spacer />
+        <v-btn
+          ref="addTransactionButton"
+          color="primary"
+          aria-label="Add transaction"
+          @click="openTransactionModal"
+        >
+          <v-icon start>$plus</v-icon>
+          Add transaction
+        </v-btn>
+      </v-card-title>
       <v-card-text>
         <div class="d-flex justify-space-around flex-wrap">
           <v-card class="mb-4 pa-4" width="200">
@@ -225,7 +335,7 @@ const clearStatement = () => {
         <v-card v-if="csvData.length === 0" variant="outlined" class="mt-6 pa-4 text-center">
           <h3 class="text-h6 mb-2">No statement loaded</h3>
           <p class="text-body-2 text-grey-darken-1 mb-4">
-            Upload a CSV below to see your spending, or try the sample data.
+            Upload a CSV below, add a transaction manually, or try the sample data.
           </p>
           <v-btn color="secondary" @click="loadSampleData">
             <v-icon start>$fileDocumentOutline</v-icon>
@@ -427,6 +537,49 @@ const clearStatement = () => {
           <v-spacer />
           <v-btn variant="text" @click="showClearDialog = false">Cancel</v-btn>
           <v-btn color="error" @click="clearStatement">Clear</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+      v-model="showTransactionDialog"
+      max-width="480"
+      @after-enter="focusTransactionDescription"
+      @after-leave="focusAddTransactionButton"
+    >
+      <v-card @keydown="handleTransactionDialogKeyDown">
+        <v-card-title>Add Transaction</v-card-title>
+        <v-card-text>
+          <v-text-field
+            ref="transactionDescriptionInput"
+            v-model="transactionDescription"
+            label="Description"
+            placeholder="e.g. Coffee"
+            autofocus
+            class="mb-3"
+          />
+          <v-text-field
+            v-model="transactionAmount"
+            label="Amount"
+            placeholder="e.g. 12.50"
+            prefix="$"
+            inputmode="decimal"
+            class="mb-3"
+          />
+          <v-text-field v-model="transactionDate" label="Date" type="date" class="mb-3" />
+          <v-text-field
+            v-model="transactionCategory"
+            label="Category"
+            placeholder="e.g. Food (optional)"
+          />
+          <v-alert v-if="transactionFormError" type="error" variant="tonal" class="mt-3">
+            {{ transactionFormError }}
+          </v-alert>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="closeTransactionModal">Cancel</v-btn>
+          <v-btn color="primary" @click="addTransaction">Add</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
