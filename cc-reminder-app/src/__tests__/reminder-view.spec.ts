@@ -4,7 +4,7 @@ import { createVuetify } from 'vuetify';
 import { nextTick } from 'vue';
 import ReminderView from '../reminder-view.vue';
 import { useReminderStore } from '../stores/reminder';
-import { toDateKey } from '../lib/date';
+import { addDaysToDateKey, toDateKey } from '../lib/date';
 import { createTestPinia } from './helpers';
 
 function mountView() {
@@ -56,6 +56,27 @@ async function waitForDialogToClose(wrapper: VueWrapper) {
   await vi.waitFor(() => {
     expect(wrapper.findComponent({ name: 'VDialog' }).props('modelValue')).toBe(false);
   });
+}
+
+async function openEditDialog(wrapper: VueWrapper) {
+  await wrapper.get('[aria-label="Edit reminder"]').trigger('click');
+  await vi.waitFor(() => {
+    expect(document.body.querySelector('input[type="date"]')).not.toBeNull();
+  });
+}
+
+async function snoozeViaMenu(wrapper: VueWrapper, label: string) {
+  await wrapper.get('[aria-label="Snooze reminder"]').trigger('click');
+  await nextTick();
+  const item = await vi.waitFor(() => {
+    const found = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.v-list-item, [role="menuitem"]'),
+    ).find((element) => element.textContent?.trim().includes(label));
+    expect(found).toBeTruthy();
+    return found as HTMLElement;
+  });
+  item.click();
+  await nextTick();
 }
 
 describe('ReminderView keyboard shortcuts', () => {
@@ -361,6 +382,161 @@ describe('ReminderView form flows', () => {
 
     expect(store.reminders).toHaveLength(0);
     expect(wrapper.text()).toContain('No upcoming reminders');
+
+    wrapper.unmount();
+  });
+});
+
+describe('ReminderView editing and snoozing', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '';
+  });
+
+  it('edits a reminder through the shared dialog without changing its identity', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const tomorrow = addDaysToDateKey(today, 1);
+    const reminder = store.addReminder('Pay card', today);
+    const originalId = reminder.id;
+    const originalCreatedAt = reminder.createdAt;
+    await nextTick();
+
+    await openEditDialog(wrapper);
+
+    expect(document.body.textContent).toContain('Edit Reminder');
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(descriptionInput.value).toBe('Pay card');
+    expect(dateInput.value).toBe(today);
+    expect(getDialogButton('Save')).toBeTruthy();
+
+    setInput(descriptionInput, '  Pay card updated  ');
+    setInput(dateInput, tomorrow);
+    getDialogButton('Save').click();
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.id).toBe(originalId);
+    expect(store.reminders[0]!.createdAt).toBe(originalCreatedAt);
+    expect(store.reminders[0]!.description).toBe('Pay card updated');
+    expect(store.reminders[0]!.date).toBe(tomorrow);
+    expect(store.reminders[0]!.completedAt).toBeNull();
+    expect(wrapper.text()).toContain('Pay card updated');
+
+    wrapper.unmount();
+  });
+
+  it('uses the same validation when editing and saves with Enter', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    store.addReminder('Pay card', today);
+    await nextTick();
+
+    await openEditDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+
+    setInput(descriptionInput, '   ');
+    getDialogButton('Save').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please enter a reminder description.');
+    expect(store.reminders[0]!.description).toBe('Pay card');
+    expect(wrapper.findComponent({ name: 'VDialog' }).props('modelValue')).toBe(true);
+
+    setInput(descriptionInput, 'Updated bill');
+    setInput(dateInput, '');
+    getDialogButton('Save').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please select a due date.');
+    expect(store.reminders[0]!.description).toBe('Pay card');
+
+    setInput(dateInput, today);
+    const event = pressEnter(descriptionInput);
+    await nextTick();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(store.reminders[0]!.description).toBe('Updated bill');
+    await waitForDialogToClose(wrapper);
+
+    wrapper.unmount();
+  });
+
+  it('edits a completed reminder without changing its completion state', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    store.addReminder('Pay card', today);
+    await nextTick();
+    store.completeReminder(store.reminders[0]!.id);
+    await nextTick();
+    const originalCompletedAt = store.reminders[0]!.completedAt;
+
+    await openEditDialog(wrapper);
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    setInput(descriptionInput, 'Pay card edited');
+    getDialogButton('Save').click();
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    expect(store.completedReminders).toHaveLength(1);
+    expect(store.reminders[0]!.completedAt).toBe(originalCompletedAt);
+    expect(store.reminders[0]!.description).toBe('Pay card edited');
+    expect(wrapper.text()).toContain('Pay card edited');
+
+    wrapper.unmount();
+  });
+
+  it('snoozes a reminder by one day', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const reminder = store.addReminder('Pay card', today);
+    await nextTick();
+
+    await snoozeViaMenu(wrapper, 'Snooze 1 day');
+
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.id).toBe(reminder.id);
+    expect(store.reminders[0]!.date).toBe(addDaysToDateKey(today, 1));
+    expect(wrapper.text()).toContain('Pay card');
+
+    wrapper.unmount();
+  });
+
+  it('snoozes a reminder by one week', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    store.addReminder('Pay card', today);
+    await nextTick();
+
+    await snoozeViaMenu(wrapper, 'Snooze 1 week');
+
+    expect(store.reminders[0]!.date).toBe(addDaysToDateKey(today, 7));
+
+    wrapper.unmount();
+  });
+
+  it('snoozes an overdue reminder from today into the upcoming list', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    store.addReminder('Late bill', addDaysToDateKey(today, -5));
+    await nextTick();
+
+    expect(store.overdueReminders).toHaveLength(1);
+
+    await snoozeViaMenu(wrapper, 'Snooze 1 day');
+
+    expect(store.overdueReminders).toHaveLength(0);
+    expect(store.upcomingReminders.map((reminder) => reminder.date)).toEqual([
+      addDaysToDateKey(today, 1),
+    ]);
+    expect(wrapper.text()).toContain('No overdue reminders');
 
     wrapper.unmount();
   });

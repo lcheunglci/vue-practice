@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref } from 'vue';
 import type { Reminder } from '../types';
-import { isValidDateKey, toDateKey } from '../lib/date';
+import { addDaysToDateKey, isValidDateKey, toDateKey } from '../lib/date';
 
 /** Number of days ahead that count as "upcoming". */
 const UPCOMING_WINDOW_DAYS = 7;
@@ -259,6 +259,48 @@ export const useReminderStore = defineStore(
       return reminder;
     }
 
+    /**
+     * Update an existing reminder's description and due date while keeping
+     * its identity, creation time, and completion state intact.
+     */
+    function updateReminder(id: string, description: string, dueDate: string): Reminder | null {
+      const reminder = reminders.value.find((item) => item.id === id);
+      if (!reminder) return null;
+
+      const normalizedDate = normalizeDate(dueDate);
+      if (!normalizedDate) {
+        throw new Error(`Invalid reminder due date: ${dueDate}`);
+      }
+
+      reminder.description = description.trim();
+      if (reminder.date !== normalizedDate) {
+        reminder.date = normalizedDate;
+        // A reminder rescheduled to a different day should be eligible to
+        // notify again on its new due date.
+        reminder.notifiedOn = null;
+      }
+      return reminder;
+    }
+
+    /**
+     * Move a reminder's due date forward by a number of calendar days.
+     * Overdue reminders snooze from today; future reminders snooze from
+     * their existing due date so they never move closer.
+     */
+    function snoozeReminder(id: string, days: number): Reminder | null {
+      const reminder = reminders.value.find((item) => item.id === id);
+      if (!reminder) return null;
+      if (!Number.isInteger(days) || days <= 0) {
+        throw new Error(`Invalid snooze interval: ${days}`);
+      }
+
+      refreshToday();
+      const baseDate = reminder.date < today.value ? today.value : reminder.date;
+      reminder.date = addDaysToDateKey(baseDate, days);
+      reminder.notifiedOn = null;
+      return reminder;
+    }
+
     function completeReminder(id: string): void {
       const reminder = reminders.value.find((item) => item.id === id);
       if (reminder && !reminder.completedAt) {
@@ -289,6 +331,8 @@ export const useReminderStore = defineStore(
       notificationPermission,
       notificationError,
       addReminder,
+      updateReminder,
+      snoozeReminder,
       completeReminder,
       reopenReminder,
       deleteReminder,

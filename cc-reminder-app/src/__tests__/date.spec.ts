@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isValidDateKey, toDateKey } from '../lib/date';
+import { addDaysToDateKey, isValidDateKey, toDateKey } from '../lib/date';
 
 describe('toDateKey', () => {
   it('uses the local calendar date rather than the UTC date', () => {
@@ -24,5 +24,13 @@ describe('isValidDateKey', () => {
     expect(isValidDateKey('2026-1-5')).toBe(false);
     expect(isValidDateKey('not-a-date')).toBe(false);
     expect(isValidDateKey(20260115)).toBe(false);
+  });
+});
+
+describe('addDaysToDateKey', () => {
+  it('adds days across month, year, and leap-day boundaries', () => {
+    expect(addDaysToDateKey('2026-01-30', 3)).toBe('2026-02-02');
+    expect(addDaysToDateKey('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDaysToDateKey('2024-02-28', 1)).toBe('2024-02-29');
   });
 });

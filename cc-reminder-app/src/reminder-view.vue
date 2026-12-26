@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, onMounted, onBeforeUnmount } from 'vue';
 import { storeToRefs } from 'pinia';
+import type { Reminder } from './types';
 import { useReminderStore } from './stores/reminder';
-import { toDateKey } from './lib/date';
+import { isValidDateKey, toDateKey } from './lib/date';
 
 // State
 const showReminderModal = ref(false);
+const editingReminderId = ref<string | null>(null);
 const selectedDateStr = ref(toDateKey(new Date()));
 const reminderDescription = ref('');
 const formError = ref('');
 const descriptionInput = ref<{ focus: () => void } | null>(null);
 const addReminderButton = ref<{ $el: HTMLElement } | null>(null);
 const highlightedReminderId = ref<string | null>(null);
+
+const isEditing = computed(() => editingReminderId.value !== null);
+const snoozeOptions = [
+  { label: 'Snooze 1 day', days: 1 },
+  { label: 'Snooze 1 week', days: 7 },
+] as const;
 
 const ADDED_HIGHLIGHT_MS = 1500;
 let highlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -65,11 +73,21 @@ const focusAddReminderButton = async () => {
 };
 
 const openReminderModal = () => {
+  editingReminderId.value = null;
   showReminderModal.value = true;
   // Reset form
   selectedDateStr.value = toDateKey(new Date());
   reminderDescription.value = '';
   formError.value = '';
+  void focusDescriptionInput();
+};
+
+const openEditReminderModal = (reminder: Reminder) => {
+  editingReminderId.value = reminder.id;
+  selectedDateStr.value = reminder.date;
+  reminderDescription.value = reminder.description;
+  formError.value = '';
+  showReminderModal.value = true;
   void focusDescriptionInput();
 };
 
@@ -89,7 +107,7 @@ const highlightReminder = (id: string) => {
   }, ADDED_HIGHLIGHT_MS);
 };
 
-const addReminder = () => {
+const saveReminder = () => {
   const description = reminderDescription.value.trim();
 
   if (!description) {
@@ -97,14 +115,35 @@ const addReminder = () => {
     return;
   }
 
-  if (!selectedDateStr.value) {
+  if (!isValidDateKey(selectedDateStr.value)) {
     formError.value = 'Please select a due date.';
     return;
   }
 
-  const reminder = reminderStore.addReminder(description, selectedDateStr.value);
-  highlightReminder(reminder.id);
+  if (editingReminderId.value) {
+    const updated = reminderStore.updateReminder(
+      editingReminderId.value,
+      description,
+      selectedDateStr.value,
+    );
+    if (!updated) {
+      formError.value = 'This reminder is no longer available.';
+      return;
+    }
+    highlightReminder(updated.id);
+  } else {
+    const reminder = reminderStore.addReminder(description, selectedDateStr.value);
+    highlightReminder(reminder.id);
+  }
+
   closeReminderModal();
+};
+
+const snoozeReminder = (id: string, days: number) => {
+  const reminder = reminderStore.snoozeReminder(id, days);
+  if (reminder) {
+    highlightReminder(reminder.id);
+  }
 };
 
 const deleteReminder = (id: string) => {
@@ -164,7 +203,7 @@ const handleDialogKeyDown = (event: KeyboardEvent) => {
   }
 
   event.preventDefault();
-  addReminder();
+  saveReminder();
 };
 
 onMounted(() => {
@@ -225,6 +264,24 @@ onBeforeUnmount(() => {
               {{ formatDate(reminder.date) }}
             </v-list-item-subtitle>
             <template #append>
+              <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
+                <v-icon>$pencil</v-icon>
+              </v-btn>
+              <v-menu>
+                <template #activator="{ props: menuProps }">
+                  <v-btn v-bind="menuProps" icon aria-label="Snooze reminder">
+                    <v-icon>$clockPlusOutline</v-icon>
+                  </v-btn>
+                </template>
+                <v-list density="compact">
+                  <v-list-item
+                    v-for="option in snoozeOptions"
+                    :key="option.days"
+                    :title="option.label"
+                    @click="snoozeReminder(reminder.id, option.days)"
+                  />
+                </v-list>
+              </v-menu>
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
                 <v-icon>$check</v-icon>
               </v-btn>
@@ -253,6 +310,24 @@ onBeforeUnmount(() => {
               {{ formatDate(reminder.date) }}
             </v-list-item-subtitle>
             <template #append>
+              <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
+                <v-icon>$pencil</v-icon>
+              </v-btn>
+              <v-menu>
+                <template #activator="{ props: menuProps }">
+                  <v-btn v-bind="menuProps" icon aria-label="Snooze reminder">
+                    <v-icon>$clockPlusOutline</v-icon>
+                  </v-btn>
+                </template>
+                <v-list density="compact">
+                  <v-list-item
+                    v-for="option in snoozeOptions"
+                    :key="option.days"
+                    :title="option.label"
+                    @click="snoozeReminder(reminder.id, option.days)"
+                  />
+                </v-list>
+              </v-menu>
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
                 <v-icon>$check</v-icon>
               </v-btn>
@@ -281,6 +356,9 @@ onBeforeUnmount(() => {
               </template>
             </v-list-item-subtitle>
             <template #append>
+              <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
+                <v-icon>$pencil</v-icon>
+              </v-btn>
               <v-btn icon aria-label="Reopen reminder" @click="reopenReminder(reminder.id)">
                 <v-icon>$undo</v-icon>
               </v-btn>
@@ -300,7 +378,7 @@ onBeforeUnmount(() => {
       @after-leave="focusAddReminderButton"
     >
       <v-card @keydown="handleDialogKeyDown">
-        <v-card-title>Add Reminder</v-card-title>
+        <v-card-title>{{ isEditing ? 'Edit Reminder' : 'Add Reminder' }}</v-card-title>
         <v-card-text>
           <v-text-field
             ref="descriptionInput"
@@ -318,7 +396,7 @@ onBeforeUnmount(() => {
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="closeReminderModal">Cancel</v-btn>
-          <v-btn color="primary" @click="addReminder">Add</v-btn>
+          <v-btn color="primary" @click="saveReminder">{{ isEditing ? 'Save' : 'Add' }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

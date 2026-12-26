@@ -23,3 +23,11 @@ export function isValidDateKey(value: unknown): value is string {
   const date = new Date(year, month - 1, day);
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
+
+/** Add calendar days to a valid YYYY-MM-DD date key using local calendar math. */
+export function addDaysToDateKey(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year!, month! - 1, day!);
+  date.setDate(date.getDate() + days);
+  return toDateKey(date);
+}

@@ -209,6 +209,107 @@ describe('Reminder store', () => {
     expect(store.overdueReminders.map((reminder) => reminder.description)).toEqual(['Due today']);
   });
 
+  it('updates a reminder while keeping its identity, createdAt, and completion state', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-16');
+    const originalId = reminder.id;
+    const originalCreatedAt = reminder.createdAt;
+    reminder.notifiedOn = '2026-01-16';
+    store.completeReminder(reminder.id);
+    const originalCompletedAt = reminder.completedAt;
+
+    const updated = store.updateReminder(reminder.id, '  Pay card later  ', '2026-01-20');
+
+    expect(updated).toBeTruthy();
+    expect(store.reminders).toHaveLength(1);
+    expect(updated!.id).toBe(originalId);
+    expect(updated!.createdAt).toBe(originalCreatedAt);
+    expect(updated!.completedAt).toBe(originalCompletedAt);
+    expect(updated!.description).toBe('Pay card later');
+    expect(updated!.date).toBe('2026-01-20');
+    expect(updated!.notifiedOn).toBeNull();
+    expect(store.completedReminders).toHaveLength(1);
+  });
+
+  it('keeps notifiedOn when only the description changes', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-16');
+    reminder.notifiedOn = '2026-01-16';
+
+    store.updateReminder(reminder.id, 'Updated description', reminder.date);
+
+    expect(reminder.description).toBe('Updated description');
+    expect(reminder.notifiedOn).toBe('2026-01-16');
+  });
+
+  it('handles missing reminders and invalid dates when updating', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-16');
+
+    expect(store.updateReminder('missing-id', 'Updated', '2026-01-20')).toBeNull();
+    expect(() => store.updateReminder(reminder.id, 'Updated', 'not-a-date')).toThrow(
+      'Invalid reminder due date',
+    );
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.description).toBe('Pay card');
+    expect(store.reminders[0]!.date).toBe('2026-01-16');
+  });
+
+  it('snoozes future reminders forward from their current due date', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Future bill', '2026-01-20');
+    reminder.notifiedOn = '2026-01-20';
+    const originalCreatedAt = reminder.createdAt;
+
+    const snoozed = store.snoozeReminder(reminder.id, 1);
+
+    expect(snoozed).toBeTruthy();
+    expect(reminder.id).toBeTruthy();
+    expect(reminder.createdAt).toBe(originalCreatedAt);
+    expect(reminder.date).toBe('2026-01-21');
+    expect(reminder.notifiedOn).toBeNull();
+    expect(store.snoozeReminder(reminder.id, 7)!.date).toBe('2026-01-28');
+  });
+
+  it('snoozes due and overdue reminders forward from today', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const overdue = store.addReminder('Late bill', '2026-01-10');
+    const dueToday = store.addReminder('Today bill', '2026-01-15');
+
+    expect(store.snoozeReminder(overdue.id, 1)!.date).toBe('2026-01-16');
+    expect(store.snoozeReminder(dueToday.id, 7)!.date).toBe('2026-01-22');
+    expect(store.overdueReminders).toHaveLength(0);
+    expect(store.upcomingReminders.map((item) => item.description)).toEqual([
+      'Late bill',
+      'Today bill',
+    ]);
+  });
+
+  it('preserves completion state when snoozing and rejects invalid snooze intervals', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-15');
+    store.completeReminder(reminder.id);
+    const originalCompletedAt = reminder.completedAt;
+
+    const snoozed = store.snoozeReminder(reminder.id, 1);
+
+    expect(snoozed!.id).toBe(reminder.id);
+    expect(snoozed!.completedAt).toBe(originalCompletedAt);
+    expect(snoozed!.date).toBe('2026-01-16');
+    expect(store.completedReminders).toHaveLength(1);
+
+    expect(store.snoozeReminder('missing-id', 1)).toBeNull();
+    expect(() => store.snoozeReminder(reminder.id, 0)).toThrow('Invalid snooze interval');
+    expect(() => store.snoozeReminder(reminder.id, -1)).toThrow('Invalid snooze interval');
+    expect(() => store.snoozeReminder(reminder.id, 1.5)).toThrow('Invalid snooze interval');
+  });
+
   it('moves a completed reminder out of the open lists', () => {
     createTestPinia();
     const store = useReminderStore();

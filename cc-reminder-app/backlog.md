@@ -11,24 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add reminder editing and snoozing
-
-**Why:** Reminders can be added, completed, reopened, and deleted, but changing a due date or description requires deleting and recreating the reminder.
-
-**Scope:**
-
-- Reuse the reminder dialog for editing an existing reminder.
-- Add a “Snooze” action that moves the due date forward by a preset interval (e.g. one day/week).
-- Keep validation consistent between add and edit flows.
-- Add component and store tests for both actions.
-
-**Files:** `src/reminder-view.vue`, `src/stores/reminder.ts`, tests.
-
-**Done when:** reminders can be edited and snoozed without losing their identity or completion state.
-
----
-
-## 2. Add backup export and import
+## 1. Add backup export and import
 
 **Why:** Reminders and budget data live only in `localStorage`. Clearing browser data or switching devices loses everything.
 
@@ -45,7 +28,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Improve CSV import with preview and merge/replace choice
+## 2. Improve CSV import with preview and merge/replace choice
 
 **Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
 
@@ -62,7 +45,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Accessibility and keyboard pass
+## 3. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -78,7 +61,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Add a loading/error fallback for the lazy budget view
+## 4. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -94,7 +77,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Refresh the README and AGENT documentation
+## 5. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -114,6 +97,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added reminder editing through the shared reminder dialog and one-day/one-week snoozing actions that preserve reminder identity and completion state, reset due-notification markers when rescheduled, and use today as the snooze base for overdue reminders.
 - Added budget description search, category, and date-range filters that narrow the table, chart, category totals, and spending summary; filters are clearable, show an empty state when nothing matches, and never mutate or persist changes to the loaded transactions.
 - Pressing Enter in the add-reminder dialog now submits the form with the same validation as the Add button, while ignoring closed dialogs and dialog buttons; the description field is focused whenever the dialog opens, focus returns to the Add Reminder button after closing, and newly added reminders briefly highlight with a border-color blink animation.
 - Added an accessible SVG donut spending chart with a legend, matching category totals, and empty/non-positive fallbacks; it ships in the lazy-loaded Budget chunk without adding a chart library.
