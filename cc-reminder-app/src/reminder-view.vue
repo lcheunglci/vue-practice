@@ -11,9 +11,20 @@ const editingReminderId = ref<string | null>(null);
 const selectedDateStr = ref(toDateKey(new Date()));
 const reminderDescription = ref('');
 const formError = ref('');
+const descriptionError = ref('');
+const dueDateError = ref('');
 const descriptionInput = ref<{ focus: () => void } | null>(null);
 const addReminderButton = ref<{ $el: HTMLElement } | null>(null);
 const highlightedReminderId = ref<string | null>(null);
+const reminderForm = ref<{
+  validate: () => Promise<{ valid: boolean }>;
+  resetValidation: () => void;
+} | null>(null);
+
+const descriptionRules = [
+  (value: string) => value.trim() !== '' || 'Please enter a reminder description.',
+];
+const dueDateRules = [(value: string) => isValidDateKey(value) || 'Please select a due date.'];
 
 const isEditing = computed(() => editingReminderId.value !== null);
 const snoozeOptions = [
@@ -72,6 +83,13 @@ const focusAddReminderButton = async () => {
   }
 };
 
+const handleDialogOpened = async () => {
+  reminderForm.value?.resetValidation();
+  descriptionError.value = '';
+  dueDateError.value = '';
+  await focusDescriptionInput();
+};
+
 const openReminderModal = () => {
   editingReminderId.value = null;
   showReminderModal.value = true;
@@ -79,6 +97,8 @@ const openReminderModal = () => {
   selectedDateStr.value = toDateKey(new Date());
   reminderDescription.value = '';
   formError.value = '';
+  descriptionError.value = '';
+  dueDateError.value = '';
   void focusDescriptionInput();
 };
 
@@ -87,6 +107,8 @@ const openEditReminderModal = (reminder: Reminder) => {
   selectedDateStr.value = reminder.date;
   reminderDescription.value = reminder.description;
   formError.value = '';
+  descriptionError.value = '';
+  dueDateError.value = '';
   showReminderModal.value = true;
   void focusDescriptionInput();
 };
@@ -108,15 +130,25 @@ const highlightReminder = (id: string) => {
 };
 
 const saveReminder = () => {
+  formError.value = '';
+  descriptionError.value = '';
+  dueDateError.value = '';
+
   const description = reminderDescription.value.trim();
 
   if (!description) {
-    formError.value = 'Please enter a reminder description.';
-    return;
+    descriptionError.value = 'Please enter a reminder description.';
   }
 
   if (!isValidDateKey(selectedDateStr.value)) {
-    formError.value = 'Please select a due date.';
+    dueDateError.value = 'Please select a due date.';
+  }
+
+  // Trigger the v-form field rules for inline validation state. The
+  // synchronous refs above keep error feedback immediate.
+  void reminderForm.value?.validate();
+
+  if (descriptionError.value || dueDateError.value) {
     return;
   }
 
@@ -221,7 +253,14 @@ onBeforeUnmount(() => {
 
 <template>
   <v-container class="mt-6">
-    <v-alert :type="notificationAlertType" variant="tonal" class="mb-6">
+    <v-alert
+      :type="notificationAlertType"
+      variant="tonal"
+      class="mb-6"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
       <div class="d-flex align-center flex-wrap ga-3">
         <span>{{ notificationStatus }}</span>
         <v-spacer />
@@ -234,12 +273,12 @@ onBeforeUnmount(() => {
           Enable notifications
         </v-btn>
       </div>
-      <div v-if="notificationError" class="mt-2">{{ notificationError }}</div>
+      <div v-if="notificationError" class="mt-2" role="alert">{{ notificationError }}</div>
     </v-alert>
 
     <v-card class="mb-6">
       <v-card-title class="d-flex align-center">
-        Upcoming Reminders
+        <h2 class="text-h5">Upcoming Reminders</h2>
         <v-spacer />
         <v-btn
           ref="addReminderButton"
@@ -247,7 +286,7 @@ onBeforeUnmount(() => {
           aria-label="Add reminder"
           @click="openReminderModal"
         >
-          <v-icon start>$plus</v-icon>
+          <v-icon start aria-hidden="true">$plus</v-icon>
           Add Reminder
         </v-btn>
       </v-card-title>
@@ -265,28 +304,29 @@ onBeforeUnmount(() => {
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
-                <v-icon>$pencil</v-icon>
+                <v-icon aria-hidden="true">$pencil</v-icon>
               </v-btn>
               <v-menu>
                 <template #activator="{ props: menuProps }">
                   <v-btn v-bind="menuProps" icon aria-label="Snooze reminder">
-                    <v-icon>$clockPlusOutline</v-icon>
+                    <v-icon aria-hidden="true">$clockPlusOutline</v-icon>
                   </v-btn>
                 </template>
-                <v-list density="compact">
+                <v-list density="compact" role="menu">
                   <v-list-item
                     v-for="option in snoozeOptions"
                     :key="option.days"
                     :title="option.label"
+                    role="menuitem"
                     @click="snoozeReminder(reminder.id, option.days)"
                   />
                 </v-list>
               </v-menu>
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
-                <v-icon>$check</v-icon>
+                <v-icon aria-hidden="true">$check</v-icon>
               </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
-                <v-icon>$delete</v-icon>
+                <v-icon aria-hidden="true">$delete</v-icon>
               </v-btn>
             </template>
           </v-list-item>
@@ -296,7 +336,7 @@ onBeforeUnmount(() => {
     </v-card>
 
     <v-card class="mb-6">
-      <v-card-title>Overdue Reminders</v-card-title>
+      <v-card-title tag="h2" class="text-h5">Overdue Reminders</v-card-title>
       <v-card-text>
         <v-list v-if="overdueReminders.length">
           <v-list-item
@@ -311,28 +351,29 @@ onBeforeUnmount(() => {
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
-                <v-icon>$pencil</v-icon>
+                <v-icon aria-hidden="true">$pencil</v-icon>
               </v-btn>
               <v-menu>
                 <template #activator="{ props: menuProps }">
                   <v-btn v-bind="menuProps" icon aria-label="Snooze reminder">
-                    <v-icon>$clockPlusOutline</v-icon>
+                    <v-icon aria-hidden="true">$clockPlusOutline</v-icon>
                   </v-btn>
                 </template>
-                <v-list density="compact">
+                <v-list density="compact" role="menu">
                   <v-list-item
                     v-for="option in snoozeOptions"
                     :key="option.days"
                     :title="option.label"
+                    role="menuitem"
                     @click="snoozeReminder(reminder.id, option.days)"
                   />
                 </v-list>
               </v-menu>
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
-                <v-icon>$check</v-icon>
+                <v-icon aria-hidden="true">$check</v-icon>
               </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
-                <v-icon>$delete</v-icon>
+                <v-icon aria-hidden="true">$delete</v-icon>
               </v-btn>
             </template>
           </v-list-item>
@@ -342,7 +383,9 @@ onBeforeUnmount(() => {
     </v-card>
 
     <v-card v-if="completedReminders.length" class="mb-6">
-      <v-card-title>Completed Reminders ({{ completedReminders.length }})</v-card-title>
+      <v-card-title tag="h2" class="text-h5">
+        Completed Reminders ({{ completedReminders.length }})
+      </v-card-title>
       <v-card-text>
         <v-list>
           <v-list-item v-for="reminder in completedReminders" :key="reminder.id">
@@ -357,13 +400,13 @@ onBeforeUnmount(() => {
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
-                <v-icon>$pencil</v-icon>
+                <v-icon aria-hidden="true">$pencil</v-icon>
               </v-btn>
               <v-btn icon aria-label="Reopen reminder" @click="reopenReminder(reminder.id)">
-                <v-icon>$undo</v-icon>
+                <v-icon aria-hidden="true">$undo</v-icon>
               </v-btn>
               <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
-                <v-icon>$delete</v-icon>
+                <v-icon aria-hidden="true">$delete</v-icon>
               </v-btn>
             </template>
           </v-list-item>
@@ -374,30 +417,46 @@ onBeforeUnmount(() => {
     <v-dialog
       v-model="showReminderModal"
       max-width="480"
-      @after-enter="focusDescriptionInput"
+      @after-enter="handleDialogOpened"
       @after-leave="focusAddReminderButton"
     >
-      <v-card @keydown="handleDialogKeyDown">
-        <v-card-title>{{ isEditing ? 'Edit Reminder' : 'Add Reminder' }}</v-card-title>
-        <v-card-text>
-          <v-text-field
-            ref="descriptionInput"
-            v-model="reminderDescription"
-            label="Description"
-            placeholder="e.g. Credit card bill due"
-            autofocus
-            class="mb-3"
-          />
-          <v-text-field v-model="selectedDateStr" label="Due date" type="date" />
-          <v-alert v-if="formError" type="error" variant="tonal" class="mt-3">
-            {{ formError }}
-          </v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="closeReminderModal">Cancel</v-btn>
-          <v-btn color="primary" @click="saveReminder">{{ isEditing ? 'Save' : 'Add' }}</v-btn>
-        </v-card-actions>
+      <v-card aria-labelledby="reminder-dialog-title" @keydown="handleDialogKeyDown">
+        <v-form ref="reminderForm" @submit.prevent="saveReminder">
+          <v-card-title id="reminder-dialog-title" tag="h2" class="text-h5">
+            {{ isEditing ? 'Edit Reminder' : 'Add Reminder' }}
+          </v-card-title>
+          <v-card-text>
+            <v-text-field
+              ref="descriptionInput"
+              v-model="reminderDescription"
+              label="Description"
+              placeholder="e.g. Credit card bill due"
+              :rules="descriptionRules"
+              :error-messages="descriptionError ? [descriptionError] : []"
+              autofocus
+              class="mb-3"
+              @update:model-value="descriptionError = ''"
+            />
+            <v-text-field
+              v-model="selectedDateStr"
+              label="Due date"
+              type="date"
+              :rules="dueDateRules"
+              :error-messages="dueDateError ? [dueDateError] : []"
+              @update:model-value="dueDateError = ''"
+            />
+            <v-alert v-if="formError" type="error" variant="tonal" class="mt-3" role="alert">
+              {{ formError }}
+            </v-alert>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn type="button" variant="text" @click="closeReminderModal">Cancel</v-btn>
+            <v-btn type="button" color="primary" @click="saveReminder">
+              {{ isEditing ? 'Save' : 'Add' }}
+            </v-btn>
+          </v-card-actions>
+        </v-form>
       </v-card>
     </v-dialog>
   </v-container>

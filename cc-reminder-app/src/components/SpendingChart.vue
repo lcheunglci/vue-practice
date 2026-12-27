@@ -132,7 +132,7 @@ function formatPercentage(value: number): string {
       </ul>
     </div>
 
-    <p v-if="hasNonPositiveEntries" class="text-body-2 text-grey-darken-1 mt-3 mb-0">
+    <p v-if="hasNonPositiveEntries" class="text-body-2 text-medium-emphasis mt-3 mb-0">
       Chart shows categories with positive amounts. See Spending Categories for all totals.
     </p>
   </div>

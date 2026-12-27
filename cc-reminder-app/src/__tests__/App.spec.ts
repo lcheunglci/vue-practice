@@ -25,6 +25,8 @@ describe('App', () => {
   it('mounts renders properly', () => {
     const wrapper = mountApp();
     expect(wrapper.text()).toContain('CC Reminder & Budget App');
+    expect(wrapper.get('h1').text()).toContain('CC Reminder & Budget App');
+    expect(wrapper.find('[aria-label="Main sections"]').exists()).toBe(true);
   });
 
   it('shows reminders first and lazy-loads the budget view', async () => {

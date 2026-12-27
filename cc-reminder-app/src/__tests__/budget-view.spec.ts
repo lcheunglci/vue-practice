@@ -174,6 +174,28 @@ describe('BudgetView', () => {
     wrapper.unmount();
   });
 
+  it('uses semantic headings and live status regions', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Coffee,4.50,Food');
+    await nextTick();
+
+    const headings = wrapper.findAll('h2').map((heading) => heading.text());
+    expect(headings).toEqual(
+      expect.arrayContaining([
+        'Budget Overview',
+        'Filter Transactions',
+        'Spending Categories',
+        'Upload CSV',
+        'Spending Breakdown by Date',
+      ]),
+    );
+
+    const filterStatus = wrapper.get('span[role="status"][aria-live="polite"]');
+    expect(filterStatus.text()).toContain('Showing 1 of 1 transactions');
+
+    wrapper.unmount();
+  });
+
   it('loads sample data only when requested', async () => {
     const { wrapper, store } = mountView();
 
@@ -305,6 +327,8 @@ describe('BudgetView', () => {
     const reader = getReader();
     expect(reader.readAsText).toHaveBeenCalledWith(file);
     expect(wrapper.text()).toContain('Reading CSV file...');
+    const progressStatus = wrapper.get('[role="status"][aria-live="polite"][aria-atomic="true"]');
+    expect(progressStatus.text()).toContain('Reading CSV file...');
     expect(fileInput.props('modelValue')).toEqual([file]);
 
     reader.finishLoad('Date,Description,Amount,Category\n2026-01-01,Coffee,4.50,Food');
@@ -323,6 +347,12 @@ describe('BudgetView', () => {
     expect(wrapper.text()).not.toContain('Import preview');
     expect(store.transactions).toHaveLength(1);
     expect(wrapper.text()).toContain('Coffee');
+    expect(wrapper.text()).toContain(
+      'Imported 1 transaction from "statement.csv", replacing the previous statement.',
+    );
+    expect(wrapper.get('[role="status"][aria-live="polite"][aria-atomic="true"]').text()).toContain(
+      'Imported',
+    );
 
     wrapper.unmount();
   });
@@ -339,6 +369,8 @@ describe('BudgetView', () => {
 
     expect(wrapper.text()).toContain('Could not read "broken.csv". Please try again.');
     expect(wrapper.text()).not.toContain('Reading CSV file...');
+    const errorAlert = wrapper.get('[role="alert"][aria-live="assertive"]');
+    expect(errorAlert.text()).toContain('Could not read "broken.csv". Please try again.');
     expect(store.transactions).toHaveLength(0);
     expect(fileInput.props('modelValue')).toBeNull();
 
@@ -471,6 +503,9 @@ not-a-date,Broken,5.00,Food
     expect(store.totalSpending).toBe(14.5);
     expect(store.csvError).toBe('1 row was skipped');
     expect(wrapper.text()).toContain('CSV import: 1 row was skipped');
+    expect(wrapper.text()).toContain(
+      'Imported 1 transaction from "newer.csv" into the statement (1 row skipped).',
+    );
     expect(wrapper.text()).not.toContain('Import preview');
     expect(wrapper.findAll('tbody tr')).toHaveLength(2);
 

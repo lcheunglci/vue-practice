@@ -37,6 +37,7 @@ const PREVIEW_ROW_LIMIT = 5;
 const showClearDialog = ref(false);
 const isImporting = ref(false);
 const importError = ref('');
+const importStatus = ref('');
 const selectedFiles = ref<File | File[] | null>(null);
 const importPreview = ref<ImportPreview | null>(null);
 const showReplaceImportDialog = ref(false);
@@ -171,12 +172,14 @@ const cancelImportPreview = () => {
 
 const loadSampleData = () => {
   importError.value = '';
+  importStatus.value = '';
   cancelImportPreview();
   budgetStore.loadFromText(sampleData);
 };
 
 const loadCSVFile = (file: File) => {
   importError.value = '';
+  importStatus.value = '';
   cancelImportPreview();
 
   if (!file.name.toLowerCase().endsWith('.csv')) {
@@ -242,8 +245,22 @@ const downloadCSV = () => {
 const clearStatement = () => {
   budgetStore.clear();
   importError.value = '';
+  importStatus.value = '';
   cancelImportPreview();
   showClearDialog.value = false;
+};
+
+const buildImportStatus = (preview: ImportPreview, mode: CsvImportMode) => {
+  const count = preview.data.length;
+  const rowsLabel = `${count} transaction${count === 1 ? '' : 's'}`;
+  const skipped = preview.errors.length;
+  const skippedLabel = skipped > 0 ? ` (${skipped} row${skipped === 1 ? '' : 's'} skipped)` : '';
+
+  if (mode === 'append') {
+    return `Imported ${rowsLabel} from "${preview.fileName}" into the statement${skippedLabel}.`;
+  }
+
+  return `Imported ${rowsLabel} from "${preview.fileName}", replacing the previous statement${skippedLabel}.`;
 };
 
 const commitImportPreview = (mode: CsvImportMode) => {
@@ -251,6 +268,8 @@ const commitImportPreview = (mode: CsvImportMode) => {
   if (!preview || preview.data.length === 0) return;
 
   budgetStore.importParsed({ data: preview.data, errors: preview.errors }, mode);
+  importStatus.value = buildImportStatus(preview, mode);
+  importError.value = '';
   importPreview.value = null;
   showReplaceImportDialog.value = false;
 };
@@ -369,7 +388,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
   <v-container class="mt-6">
     <v-card class="mb-6">
       <v-card-title class="d-flex align-center flex-wrap ga-2">
-        Budget Overview
+        <h2 class="text-h5">Budget Overview</h2>
         <v-spacer />
         <v-btn
           ref="addTransactionButton"
@@ -377,7 +396,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           aria-label="Add transaction"
           @click="openTransactionModal"
         >
-          <v-icon start>$plus</v-icon>
+          <v-icon start aria-hidden="true">$plus</v-icon>
           Add transaction
         </v-btn>
       </v-card-title>
@@ -405,18 +424,18 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
 
         <v-card v-if="csvData.length === 0" variant="outlined" class="mt-6 pa-4 text-center">
           <h3 class="text-h6 mb-2">No statement loaded</h3>
-          <p class="text-body-2 text-grey-darken-1 mb-4">
+          <p class="text-body-2 text-medium-emphasis mb-4">
             Upload a CSV below, add a transaction manually, or try the sample data.
           </p>
           <v-btn color="secondary" @click="loadSampleData">
-            <v-icon start>$fileDocumentOutline</v-icon>
+            <v-icon start aria-hidden="true">$fileDocumentOutline</v-icon>
             Load sample data
           </v-btn>
         </v-card>
 
         <template v-else>
           <v-card variant="outlined" class="mt-6">
-            <v-card-title>Filter Transactions</v-card-title>
+            <v-card-title tag="h2" class="text-h5">Filter Transactions</v-card-title>
             <v-card-text>
               <v-row dense>
                 <v-col cols="12" md="4">
@@ -456,7 +475,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
                 </v-col>
               </v-row>
               <div class="d-flex align-center flex-wrap ga-2 mt-4">
-                <span class="text-body-2 text-medium-emphasis">
+                <span class="text-body-2 text-medium-emphasis" role="status" aria-live="polite">
                   Showing {{ filteredTransactions.length }} of {{ csvData.length }} transactions
                 </span>
                 <v-spacer />
@@ -473,7 +492,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
             class="mt-6 pa-4 text-center"
           >
             <h3 class="text-h6 mb-2">No transactions match your filters</h3>
-            <p class="text-body-2 text-grey-darken-1 mb-4">
+            <p class="text-body-2 text-medium-emphasis mb-4">
               Try adjusting or clearing the active filters.
             </p>
             <v-btn color="secondary" @click="budgetStore.resetFilters()">Clear filters</v-btn>
@@ -506,7 +525,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           </template>
 
           <v-card class="mt-6">
-            <v-card-title>Spending Categories</v-card-title>
+            <v-card-title tag="h2" class="text-h5">Spending Categories</v-card-title>
             <v-card-text v-if="filteredTransactions.length > 0">
               <v-list>
                 <v-list-item v-for="[category, amount] in spendingEntries" :key="category">
@@ -530,7 +549,14 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           </v-card>
         </template>
 
-        <v-alert v-if="csvErrors.length > 0" type="warning" variant="tonal" class="mt-4">
+        <v-alert
+          v-if="csvErrors.length > 0"
+          type="warning"
+          variant="tonal"
+          class="mt-4"
+          role="status"
+          aria-live="polite"
+        >
           <div class="font-weight-medium">CSV import: {{ csvError }}</div>
           <ul class="mt-2">
             <li v-for="issue in csvErrors" :key="issue">{{ issue }}</li>
@@ -540,7 +566,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
     </v-card>
 
     <v-card class="mt-6">
-      <v-card-title>Upload CSV</v-card-title>
+      <v-card-title tag="h2" class="text-h5">Upload CSV</v-card-title>
       <v-card-text>
         <v-file-input
           v-model="selectedFiles"
@@ -550,24 +576,51 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           :disabled="isImporting"
           @update:model-value="onFileUpload"
         />
-        <div v-if="isImporting" class="d-flex align-center mt-2" role="status">
+        <div
+          v-if="isImporting"
+          class="d-flex align-center mt-2"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           <v-progress-circular indeterminate size="20" color="primary" class="mr-2" />
           <span class="text-body-2">Reading CSV file...</span>
         </div>
-        <v-alert v-if="importError" type="error" variant="tonal" class="mt-4">
+        <v-alert
+          v-if="importError"
+          type="error"
+          variant="tonal"
+          class="mt-4"
+          role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
+        >
           {{ importError }}
         </v-alert>
+        <v-alert
+          v-if="importStatus"
+          type="success"
+          variant="tonal"
+          class="mt-4"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {{ importStatus }}
+        </v-alert>
         <v-card v-if="importPreview" variant="outlined" class="mt-4">
-          <v-card-title class="text-subtitle-1">
+          <v-card-title tag="h3" class="text-subtitle-1">
             Import preview: {{ importPreview.fileName }}
           </v-card-title>
           <v-card-text>
-            <p class="text-body-2 mb-2">{{ previewSummary }}</p>
+            <p class="text-body-2 mb-2" role="status" aria-live="polite">{{ previewSummary }}</p>
             <v-alert
               v-if="importPreview.errors.length > 0"
               type="warning"
               variant="tonal"
               class="mb-3"
+              role="status"
+              aria-live="polite"
             >
               <div class="font-weight-medium">{{ previewErrorSummary }}</div>
               <ul class="mt-2">
@@ -598,7 +651,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
                 valid rows.
               </p>
             </template>
-            <p v-else class="text-body-2 text-error">No valid rows found to import.</p>
+            <p v-else class="text-body-2 text-error" role="alert">No valid rows found to import.</p>
             <div class="d-flex flex-wrap ga-2 mt-4">
               <v-btn
                 color="primary"
@@ -619,14 +672,14 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
             </div>
           </v-card-text>
         </v-card>
-        <p class="text-body-2 text-grey-darken-1 mt-2">
+        <p class="text-body-2 text-medium-emphasis mt-2">
           Expected format: Date, Description, Amount, Category. Maximum size 5 MB.
         </p>
       </v-card-text>
     </v-card>
 
     <v-card v-if="filteredTransactions.length > 0" class="mt-6">
-      <v-card-title>Spending Breakdown by Date</v-card-title>
+      <v-card-title tag="h2" class="text-h5">Spending Breakdown by Date</v-card-title>
       <v-card-text>
         <v-table density="compact">
           <thead>
@@ -660,8 +713,10 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
     </v-card>
 
     <v-dialog v-model="showClearDialog" max-width="420">
-      <v-card>
-        <v-card-title>Clear statement?</v-card-title>
+      <v-card aria-labelledby="clear-statement-dialog-title">
+        <v-card-title id="clear-statement-dialog-title" tag="h2" class="text-h5">
+          Clear statement?
+        </v-card-title>
         <v-card-text>
           This removes {{ csvData.length }} loaded transaction{{ csvData.length === 1 ? '' : 's' }}
           and their totals. This cannot be undone.
@@ -680,8 +735,13 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
       @after-enter="focusTransactionDescription"
       @after-leave="focusAddTransactionButton"
     >
-      <v-card @keydown="handleTransactionDialogKeyDown">
-        <v-card-title>Add Transaction</v-card-title>
+      <v-card
+        aria-labelledby="add-transaction-dialog-title"
+        @keydown="handleTransactionDialogKeyDown"
+      >
+        <v-card-title id="add-transaction-dialog-title" tag="h2" class="text-h5">
+          Add Transaction
+        </v-card-title>
         <v-card-text>
           <v-text-field
             ref="transactionDescriptionInput"
@@ -705,7 +765,14 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
             label="Category"
             placeholder="e.g. Food (optional)"
           />
-          <v-alert v-if="transactionFormError" type="error" variant="tonal" class="mt-3">
+          <v-alert
+            v-if="transactionFormError"
+            type="error"
+            variant="tonal"
+            class="mt-3"
+            role="alert"
+            aria-live="assertive"
+          >
             {{ transactionFormError }}
           </v-alert>
         </v-card-text>
@@ -718,8 +785,10 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
     </v-dialog>
 
     <v-dialog v-model="showReplaceImportDialog" max-width="460">
-      <v-card>
-        <v-card-title>Replace statement?</v-card-title>
+      <v-card aria-labelledby="replace-statement-dialog-title">
+        <v-card-title id="replace-statement-dialog-title" tag="h2" class="text-h5">
+          Replace statement?
+        </v-card-title>
         <v-card-text>
           This replaces {{ csvData.length }} existing transaction{{
             csvData.length === 1 ? '' : 's'

@@ -18,25 +18,25 @@ function scrollToTop(): void {
 <template>
   <v-app>
     <v-app-bar app color="primary" dark>
-      <v-toolbar-title>CC Reminder & Budget App</v-toolbar-title>
+      <v-toolbar-title tag="h1" class="text-h5">CC Reminder & Budget App</v-toolbar-title>
       <v-spacer />
       <v-btn icon aria-label="Back to top" @click="scrollToTop">
-        <v-icon>$home</v-icon>
+        <v-icon aria-hidden="true">$home</v-icon>
       </v-btn>
     </v-app-bar>
 
     <v-main>
-      <v-tabs v-model="tab" color="primary" class="px-4 mt-4">
+      <v-tabs v-model="tab" color="primary" class="px-4 mt-4" aria-label="Main sections">
         <v-tab value="reminders">
-          <v-icon start>$bellOutline</v-icon>
+          <v-icon start aria-hidden="true">$bellOutline</v-icon>
           Reminders
         </v-tab>
         <v-tab value="budget">
-          <v-icon start>$chartPie</v-icon>
+          <v-icon start aria-hidden="true">$chartPie</v-icon>
           Budget
         </v-tab>
         <v-tab value="backup">
-          <v-icon start>$databaseOutline</v-icon>
+          <v-icon start aria-hidden="true">$databaseOutline</v-icon>
           Backup
         </v-tab>
       </v-tabs>

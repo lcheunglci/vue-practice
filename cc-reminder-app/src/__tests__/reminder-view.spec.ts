@@ -162,6 +162,31 @@ describe('ReminderView form flows', () => {
     document.body.innerHTML = '';
   });
 
+  it('uses a semantic form with field rules and a live notification status', async () => {
+    const { wrapper } = mountView();
+
+    expect(wrapper.find('[role="status"][aria-live="polite"]').exists()).toBe(true);
+
+    await openAddDialog(wrapper);
+
+    const form = wrapper.findComponent({ name: 'VForm' });
+    expect(form.exists()).toBe(true);
+    const fields = form.findAllComponents({ name: 'VTextField' });
+    expect(fields).toHaveLength(2);
+    expect(fields[0]!.props('rules')).toHaveLength(1);
+    expect(fields[1]!.props('rules')).toHaveLength(1);
+    expect(document.body.querySelector('#reminder-dialog-title')?.textContent).toContain(
+      'Add Reminder',
+    );
+
+    await form.trigger('submit');
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please enter a reminder description.');
+
+    wrapper.unmount();
+  });
+
   it('shows validation when the description is empty', async () => {
     const { wrapper, store } = mountView();
 

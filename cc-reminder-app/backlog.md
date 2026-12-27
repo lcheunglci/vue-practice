@@ -11,23 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Accessibility and keyboard pass
-
-**Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
-
-**Scope:**
-
-- Use `v-form`/rules for the reminder dialog.
-- Add `aria-live` status regions for import progress and success/failure messages.
-- Review tab order, headings, and contrast in both views.
-
-**Files:** `src/reminder-view.vue`, `src/budget-view.vue`, `src/App.vue`.
-
-**Done when:** the main add/edit/import flows are usable with a keyboard and announced correctly by a screen reader.
-
----
-
-## 2. Add a loading/error fallback for the lazy budget view
+## 1. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -43,7 +27,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Refresh the README and AGENT documentation
+## 2. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -63,6 +47,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added an accessibility and keyboard pass: the reminder dialog now uses `v-form` with field rules and inline validation, dialogs have labelled headings, decorative icons are hidden from screen readers, status/error messages use `aria-live` regions for import progress and success/failure feedback, and headings/contrast were reviewed across the views.
 - Added CSV import preview with valid/invalid row counts and per-line parse errors, an append/replace choice, a confirmation dialog before replacing a non-empty statement, and kept parse warnings separate from file-read errors.
 - Added manual budget transaction entry through an Add transaction dialog with shared amount/date validation, optional categories, filter reset so the new entry is visible, and persistence/export/backup support.
 - Added a Backup tab that exports reminders and budget transactions as a versioned JSON file (version 1), validates imported backups with the shared persisted-state normalization helpers, rejects malformed files or entries safely, and requires confirmation before replacing current data.

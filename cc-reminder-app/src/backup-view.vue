@@ -126,9 +126,9 @@ const confirmImport = () => {
 <template>
   <v-container class="mt-6">
     <v-card class="mb-6">
-      <v-card-title>Backup &amp; Restore</v-card-title>
+      <v-card-title tag="h2" class="text-h5">Backup &amp; Restore</v-card-title>
       <v-card-text>
-        <p class="text-body-2 text-grey-darken-1 mb-4">
+        <p class="text-body-2 text-medium-emphasis mb-4">
           Export reminders and budget transactions into one JSON file, or restore them from a
           previous backup.
         </p>
@@ -136,12 +136,12 @@ const confirmImport = () => {
         <v-card variant="outlined" class="pa-4">
           <h3 class="text-h6 mb-2">Current data</h3>
           <p class="text-body-1 mb-1">{{ reminderCountLabel }}</p>
-          <p class="text-body-2 text-grey-darken-1">{{ transactionCountLabel }}</p>
+          <p class="text-body-2 text-medium-emphasis">{{ transactionCountLabel }}</p>
         </v-card>
 
         <div class="mt-4">
           <v-btn color="primary" @click="exportBackup">
-            <v-icon start>$download</v-icon>
+            <v-icon start aria-hidden="true">$download</v-icon>
             Export backup
           </v-btn>
         </div>
@@ -157,28 +157,52 @@ const confirmImport = () => {
           @update:model-value="onFileUpload"
         />
 
-        <div v-if="isImporting" class="d-flex align-center mt-2" role="status">
+        <div
+          v-if="isImporting"
+          class="d-flex align-center mt-2"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           <v-progress-circular indeterminate size="20" color="primary" class="mr-2" />
           <span class="text-body-2">Reading backup file...</span>
         </div>
 
-        <p class="text-body-2 text-grey-darken-1 mt-2">
+        <p class="text-body-2 text-medium-emphasis mt-2">
           Backups use JSON version 1 and can be imported on another device. Maximum size 5 MB.
         </p>
 
-        <v-alert v-if="importError" type="error" variant="tonal" class="mt-4" role="alert">
+        <v-alert
+          v-if="importError"
+          type="error"
+          variant="tonal"
+          class="mt-4"
+          role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
+        >
           {{ importError }}
         </v-alert>
 
-        <v-alert v-if="statusMessage" type="success" variant="tonal" class="mt-4" role="status">
+        <v-alert
+          v-if="statusMessage"
+          type="success"
+          variant="tonal"
+          class="mt-4"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           {{ statusMessage }}
         </v-alert>
       </v-card-text>
     </v-card>
 
     <v-dialog v-model="showReplaceDialog" max-width="520" persistent>
-      <v-card>
-        <v-card-title>Replace current data?</v-card-title>
+      <v-card aria-labelledby="replace-backup-dialog-title">
+        <v-card-title id="replace-backup-dialog-title" tag="h2" class="text-h5">
+          Replace current data?
+        </v-card-title>
         <v-card-text>
           This backup contains
           {{ pendingBackup?.reminders.length ?? 0 }} reminder{{
