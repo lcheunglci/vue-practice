@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { parseCSV } from '../lib/csv';
 import { BUDGET_STORAGE_KEY, useBudgetStore } from '../stores/budget';
 import { createTestPinia } from './helpers';
 
@@ -262,6 +263,45 @@ not-a-date,Broken,10.00,Other
       }),
     ).toThrow('Invalid transaction.');
     expect(store.transactions).toHaveLength(0);
+  });
+
+  it('appends a parsed CSV import, resets filters, and reports skipped rows', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    store.descriptionFilter = 'existing';
+    store.categoryFilter = 'Food';
+
+    store.importParsed(
+      parseCSV(`Date,Description,Amount,Category
+2026-01-02,Coffee,4.50,Food
+not-a-date,Broken,5.00,Food`),
+      'append',
+    );
+
+    expect(store.transactions.map((row) => row.description)).toEqual(['Existing', 'Coffee']);
+    expect(store.transactions).toHaveLength(2);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.totalSpending).toBe(14.5);
+    expect(store.csvErrors).toHaveLength(1);
+    expect(store.csvError).toBe('1 row was skipped');
+  });
+
+  it('replaces the statement with a parsed CSV import', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+
+    store.importParsed(
+      parseCSV('Date,Description,Amount,Category\n2026-02-01,Replacement,25.00,Utilities'),
+      'replace',
+    );
+
+    expect(store.transactions).toEqual([
+      { date: '2026-02-01', description: 'Replacement', amount: 25, category: 'Utilities' },
+    ]);
+    expect(store.csvErrors).toEqual([]);
+    expect(store.totalSpending).toBe(25);
   });
 
   it('replaces transactions from a backup and resets filters and errors', () => {

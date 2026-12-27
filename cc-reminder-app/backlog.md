@@ -11,24 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Improve CSV import with preview and merge/replace choice
-
-**Why:** Importing a CSV currently replaces the entire statement immediately. A mistaken file selection can overwrite existing data, and there is no preview before committing.
-
-**Scope:**
-
-- Parse the selected file into a preview with valid/invalid row counts.
-- Let the user choose between replacing and appending to the current statement.
-- Confirm before replacing a non-empty statement.
-- Keep parse errors separate from file-read errors.
-
-**Files:** `src/budget-view.vue`, `src/stores/budget.ts`, tests.
-
-**Done when:** users can inspect an import and cannot accidentally overwrite data without confirmation.
-
----
-
-## 2. Accessibility and keyboard pass
+## 1. Accessibility and keyboard pass
 
 **Why:** Most controls have labels, but dialogs and status messages still need stronger keyboard and screen-reader behavior.
 
@@ -44,7 +27,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Add a loading/error fallback for the lazy budget view
+## 2. Add a loading/error fallback for the lazy budget view
 
 **Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
 
@@ -60,7 +43,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Refresh the README and AGENT documentation
+## 3. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -80,6 +63,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added CSV import preview with valid/invalid row counts and per-line parse errors, an append/replace choice, a confirmation dialog before replacing a non-empty statement, and kept parse warnings separate from file-read errors.
 - Added manual budget transaction entry through an Add transaction dialog with shared amount/date validation, optional categories, filter reset so the new entry is visible, and persistence/export/backup support.
 - Added a Backup tab that exports reminders and budget transactions as a versioned JSON file (version 1), validates imported backups with the shared persisted-state normalization helpers, rejects malformed files or entries safely, and requires confirmation before replacing current data.
 - Added reminder editing through the shared reminder dialog and one-day/one-week snoozing actions that preserve reminder identity and completion state, reset due-notification markers when rescheduled, and use today as the snooze base for overdue reminders.

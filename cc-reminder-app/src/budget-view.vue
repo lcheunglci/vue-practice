@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import SpendingChart from './components/SpendingChart.vue';
-import { parseAmountText, transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
+import { parseAmountText, parseCSV, transactionsToCSV, UNCATEGORIZED_CATEGORY } from './lib/csv';
 import { isValidDateKey, toDateKey } from './lib/date';
 import { formatCurrency } from './lib/format';
-import { useBudgetStore } from './stores/budget';
+import type { Transaction } from './types';
+import { useBudgetStore, type CsvImportMode } from './stores/budget';
 
 // Budget store (persisted to localStorage via pinia-plugin-persistedstate)
 const budgetStore = useBudgetStore();
@@ -25,10 +26,41 @@ const {
   spendingEntries,
 } = storeToRefs(budgetStore);
 
+interface ImportPreview {
+  fileName: string;
+  data: Transaction[];
+  errors: string[];
+}
+
+const PREVIEW_ROW_LIMIT = 5;
+
 const showClearDialog = ref(false);
 const isImporting = ref(false);
 const importError = ref('');
 const selectedFiles = ref<File | File[] | null>(null);
+const importPreview = ref<ImportPreview | null>(null);
+const showReplaceImportDialog = ref(false);
+const previewTransactions = computed(
+  () => importPreview.value?.data.slice(0, PREVIEW_ROW_LIMIT) ?? [],
+);
+const previewHiddenCount = computed(() =>
+  Math.max(0, (importPreview.value?.data.length ?? 0) - PREVIEW_ROW_LIMIT),
+);
+const previewSummary = computed(() => {
+  const preview = importPreview.value;
+  if (!preview) return '';
+  const valid = preview.data.length;
+  const invalid = preview.errors.length;
+  const validLabel = `${valid} valid ${valid === 1 ? 'row' : 'rows'}`;
+  if (invalid === 0) return validLabel;
+  return `${validLabel}, ${invalid} invalid ${invalid === 1 ? 'row' : 'rows'}`;
+});
+const previewErrorSummary = computed(() => {
+  const count = importPreview.value?.errors.length ?? 0;
+  return count === 1
+    ? '1 row was skipped during parsing'
+    : `${count} rows were skipped during parsing`;
+});
 
 const showTransactionDialog = ref(false);
 const transactionDate = ref(toDateKey(new Date()));
@@ -132,13 +164,20 @@ const resetFileInput = () => {
   selectedFiles.value = null;
 };
 
+const cancelImportPreview = () => {
+  importPreview.value = null;
+  showReplaceImportDialog.value = false;
+};
+
 const loadSampleData = () => {
   importError.value = '';
+  cancelImportPreview();
   budgetStore.loadFromText(sampleData);
 };
 
 const loadCSVFile = (file: File) => {
   importError.value = '';
+  cancelImportPreview();
 
   if (!file.name.toLowerCase().endsWith('.csv')) {
     importError.value = `"${file.name}" is not a CSV file. Please choose a file ending in .csv.`;
@@ -157,9 +196,10 @@ const loadCSVFile = (file: File) => {
   const reader = new FileReader();
 
   reader.onload = (event) => {
-    budgetStore.loadFromText(String(event.target?.result ?? ''));
+    const { data, errors } = parseCSV(String(event.target?.result ?? ''));
     isImporting.value = false;
     resetFileInput();
+    importPreview.value = { fileName: file.name, data, errors };
   };
 
   reader.onerror = () => {
@@ -202,7 +242,38 @@ const downloadCSV = () => {
 const clearStatement = () => {
   budgetStore.clear();
   importError.value = '';
+  cancelImportPreview();
   showClearDialog.value = false;
+};
+
+const commitImportPreview = (mode: CsvImportMode) => {
+  const preview = importPreview.value;
+  if (!preview || preview.data.length === 0) return;
+
+  budgetStore.importParsed({ data: preview.data, errors: preview.errors }, mode);
+  importPreview.value = null;
+  showReplaceImportDialog.value = false;
+};
+
+const appendImportPreview = () => {
+  commitImportPreview('append');
+};
+
+const replaceImportPreview = () => {
+  const preview = importPreview.value;
+  if (!preview || preview.data.length === 0) return;
+
+  // Replacing a non-empty statement discards data, so require confirmation.
+  if (csvData.value.length > 0) {
+    showReplaceImportDialog.value = true;
+    return;
+  }
+
+  commitImportPreview('replace');
+};
+
+const confirmReplaceImport = () => {
+  commitImportPreview('replace');
 };
 
 const focusTransactionDescription = async () => {
@@ -486,6 +557,68 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
         <v-alert v-if="importError" type="error" variant="tonal" class="mt-4">
           {{ importError }}
         </v-alert>
+        <v-card v-if="importPreview" variant="outlined" class="mt-4">
+          <v-card-title class="text-subtitle-1">
+            Import preview: {{ importPreview.fileName }}
+          </v-card-title>
+          <v-card-text>
+            <p class="text-body-2 mb-2">{{ previewSummary }}</p>
+            <v-alert
+              v-if="importPreview.errors.length > 0"
+              type="warning"
+              variant="tonal"
+              class="mb-3"
+            >
+              <div class="font-weight-medium">{{ previewErrorSummary }}</div>
+              <ul class="mt-2">
+                <li v-for="issue in importPreview.errors" :key="issue">{{ issue }}</li>
+              </ul>
+            </v-alert>
+            <template v-if="importPreview.data.length > 0">
+              <v-table density="compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Amount</th>
+                    <th>Category</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, index) in previewTransactions" :key="index">
+                    <td>{{ row.date }}</td>
+                    <td>{{ row.description }}</td>
+                    <td>{{ formatCurrency(row.amount) }}</td>
+                    <td>{{ row.category || UNCATEGORIZED_CATEGORY }}</td>
+                  </tr>
+                </tbody>
+              </v-table>
+              <p v-if="previewHiddenCount > 0" class="text-body-2 text-medium-emphasis mt-2">
+                Showing the first {{ PREVIEW_ROW_LIMIT }} of {{ importPreview.data.length }}
+                valid rows.
+              </p>
+            </template>
+            <p v-else class="text-body-2 text-error">No valid rows found to import.</p>
+            <div class="d-flex flex-wrap ga-2 mt-4">
+              <v-btn
+                color="primary"
+                :disabled="importPreview.data.length === 0"
+                @click="appendImportPreview"
+              >
+                Append to statement
+              </v-btn>
+              <v-btn
+                color="error"
+                variant="outlined"
+                :disabled="importPreview.data.length === 0"
+                @click="replaceImportPreview"
+              >
+                Replace statement
+              </v-btn>
+              <v-btn variant="text" @click="cancelImportPreview">Discard preview</v-btn>
+            </div>
+          </v-card-text>
+        </v-card>
         <p class="text-body-2 text-grey-darken-1 mt-2">
           Expected format: Date, Description, Amount, Category. Maximum size 5 MB.
         </p>
@@ -580,6 +713,25 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           <v-spacer />
           <v-btn variant="text" @click="closeTransactionModal">Cancel</v-btn>
           <v-btn color="primary" @click="addTransaction">Add</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="showReplaceImportDialog" max-width="460">
+      <v-card>
+        <v-card-title>Replace statement?</v-card-title>
+        <v-card-text>
+          This replaces {{ csvData.length }} existing transaction{{
+            csvData.length === 1 ? '' : 's'
+          }}
+          with {{ importPreview?.data.length ?? 0 }} imported transaction{{
+            (importPreview?.data.length ?? 0) === 1 ? '' : 's'
+          }}. This cannot be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="showReplaceImportDialog = false">Cancel</v-btn>
+          <v-btn color="error" @click="confirmReplaceImport">Replace</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

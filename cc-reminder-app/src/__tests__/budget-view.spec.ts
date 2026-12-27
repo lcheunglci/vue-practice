@@ -311,9 +311,18 @@ describe('BudgetView', () => {
     await nextTick();
 
     expect(wrapper.text()).not.toContain('Reading CSV file...');
+    expect(wrapper.text()).toContain('Import preview: statement.csv');
+    expect(wrapper.text()).toContain('1 valid row');
     expect(wrapper.text()).toContain('Coffee');
-    expect(store.transactions).toHaveLength(1);
+    expect(store.transactions).toHaveLength(0);
     expect(fileInput.props('modelValue')).toBeNull();
+
+    await findButton(wrapper, 'Replace statement').trigger('click');
+    await nextTick();
+
+    expect(wrapper.text()).not.toContain('Import preview');
+    expect(store.transactions).toHaveLength(1);
+    expect(wrapper.text()).toContain('Coffee');
 
     wrapper.unmount();
   });
@@ -390,12 +399,154 @@ describe('BudgetView', () => {
     });
 
     await selectFile(wrapper, file);
-    getReader().finishLoad('Date,Description,Amount,Category\nnot-a-date,Coffee,4.50,Food');
+    getReader().finishLoad(
+      `Date,Description,Amount,Category
+not-a-date,Coffee,4.50,Food
+2026-01-02,Lunch,10.00,Food`,
+    );
     await nextTick();
 
     expect(store.transactions).toHaveLength(0);
-    expect(wrapper.text()).toContain('CSV import: 1 row was skipped');
+    expect(wrapper.text()).toContain('Import preview: mixed.csv');
+    expect(wrapper.text()).toContain('1 valid row, 1 invalid row');
+    expect(wrapper.text()).toContain('1 row was skipped during parsing');
+    expect(wrapper.text()).toContain('Invalid date');
     expect(wrapper.text()).not.toContain('Could not read');
+
+    wrapper.unmount();
+  });
+
+  it('previews valid and invalid row counts without changing the statement until committed', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Date,Description,Amount,Category'], 'preview.csv', {
+      type: 'text/csv',
+    });
+
+    await selectFile(wrapper, file);
+    getReader().finishLoad(`Date,Description,Amount,Category
+2026-01-01,Coffee,4.50,Food
+not-a-date,Broken,5.00,Food
+2026-01-02,Lunch,10.00,Food`);
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(0);
+    expect(wrapper.text()).toContain('Import preview: preview.csv');
+    expect(wrapper.text()).toContain('2 valid rows, 1 invalid row');
+    expect(wrapper.text()).toContain('Line 3: Invalid date');
+    expect(findButton(wrapper, 'Append to statement').exists()).toBe(true);
+    expect(findButton(wrapper, 'Replace statement').exists()).toBe(true);
+
+    await findButton(wrapper, 'Discard preview').trigger('click');
+    await nextTick();
+
+    expect(wrapper.text()).not.toContain('Import preview');
+    expect(store.transactions).toHaveLength(0);
+
+    wrapper.unmount();
+  });
+
+  it('appends imported rows to the existing statement and reports skipped rows', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    store.descriptionFilter = 'existing';
+    await nextTick();
+
+    const file = new File(['Date,Description,Amount,Category'], 'newer.csv', {
+      type: 'text/csv',
+    });
+    await selectFile(wrapper, file);
+    getReader().finishLoad(`Date,Description,Amount,Category
+2026-01-02,Coffee,4.50,Food
+2026-01-03,Broken,abc,Food`);
+    await nextTick();
+
+    await findButton(wrapper, 'Append to statement').trigger('click');
+    await nextTick();
+
+    expect(store.transactions).toEqual([
+      { date: '2026-01-01', description: 'Existing', amount: 10, category: 'Food' },
+      { date: '2026-01-02', description: 'Coffee', amount: 4.5, category: 'Food' },
+    ]);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.totalSpending).toBe(14.5);
+    expect(store.csvError).toBe('1 row was skipped');
+    expect(wrapper.text()).toContain('CSV import: 1 row was skipped');
+    expect(wrapper.text()).not.toContain('Import preview');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
+
+    wrapper.unmount();
+  });
+
+  it('requires confirmation before replacing a non-empty statement', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    await nextTick();
+
+    const file = new File(['Date,Description,Amount,Category'], 'replacement.csv', {
+      type: 'text/csv',
+    });
+    await selectFile(wrapper, file);
+    getReader().finishLoad(`Date,Description,Amount,Category
+2026-02-01,Replacement,25.00,Utilities`);
+    await nextTick();
+
+    await findButton(wrapper, 'Replace statement').trigger('click');
+    await nextTick();
+
+    expect(store.transactions.map((row) => row.description)).toEqual(['Existing']);
+    expect(document.body.textContent).toContain('Replace statement?');
+
+    const cancelButton = await vi.waitFor(() => {
+      const button = Array.from(document.body.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Cancel',
+      );
+      expect(button).toBeTruthy();
+      return button as HTMLButtonElement;
+    });
+    cancelButton.click();
+    await nextTick();
+
+    expect(store.transactions.map((row) => row.description)).toEqual(['Existing']);
+    expect(wrapper.text()).toContain('Import preview: replacement.csv');
+
+    await findButton(wrapper, 'Replace statement').trigger('click');
+    await nextTick();
+
+    const confirmButton = await vi.waitFor(() => {
+      const button = Array.from(document.body.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Replace',
+      );
+      expect(button).toBeTruthy();
+      return button as HTMLButtonElement;
+    });
+    confirmButton.click();
+    await nextTick();
+
+    expect(store.transactions).toEqual([
+      { date: '2026-02-01', description: 'Replacement', amount: 25, category: 'Utilities' },
+    ]);
+    expect(wrapper.text()).not.toContain('Import preview');
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+
+    wrapper.unmount();
+  });
+
+  it('does not import a CSV that has no valid rows', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Date,Description,Amount,Category'], 'invalid.csv', {
+      type: 'text/csv',
+    });
+
+    await selectFile(wrapper, file);
+    getReader().finishLoad('Date,Description,Amount,Category\nnot-a-date,Broken,abc,Food');
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Import preview: invalid.csv');
+    expect(wrapper.text()).toContain('0 valid rows, 1 invalid row');
+    expect(wrapper.text()).toContain('No valid rows found to import.');
+    expect(findButton(wrapper, 'Append to statement').attributes('disabled')).toBeDefined();
+    expect(findButton(wrapper, 'Replace statement').attributes('disabled')).toBeDefined();
+    expect(store.transactions).toHaveLength(0);
 
     wrapper.unmount();
   });

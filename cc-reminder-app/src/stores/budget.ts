@@ -1,12 +1,20 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Transaction } from '../types';
-import { aggregateByCategory, parseCSV, summarizeErrors, UNCATEGORIZED_CATEGORY } from '../lib/csv';
+import {
+  aggregateByCategory,
+  parseCSV,
+  summarizeErrors,
+  UNCATEGORIZED_CATEGORY,
+  type ParseResult,
+} from '../lib/csv';
 import { isValidDateKey } from '../lib/date';
 import { normalizePersistedTransactions, normalizeTransaction } from '../lib/validation';
 
 /** Storage key for the persisted budget statement. */
 export const BUDGET_STORAGE_KEY = 'cc-budget';
+
+export type CsvImportMode = 'replace' | 'append';
 
 export const useBudgetStore = defineStore(
   'budget',
@@ -103,14 +111,23 @@ export const useBudgetStore = defineStore(
     }
 
     /**
+     * Commit a parsed CSV import. Replace swaps the statement for the valid
+     * rows; append keeps existing rows and adds the valid rows at the end.
+     * Every skipped row from the import is reported.
+     */
+    function importParsed(result: ParseResult, mode: CsvImportMode): void {
+      const incoming = normalizePersistedTransactions(result.data);
+      transactions.value = mode === 'append' ? [...transactions.value, ...incoming] : incoming;
+      csvErrors.value = [...result.errors];
+      resetFilters();
+    }
+
+    /**
      * Replace the current statement with the result of parsing CSV text.
      * Valid rows are kept and every skipped row is reported.
      */
     function loadFromText(text: string): void {
-      const { data, errors } = parseCSV(text);
-      transactions.value = data;
-      csvErrors.value = errors;
-      resetFilters();
+      importParsed(parseCSV(text), 'replace');
     }
 
     /** Replace all transactions, e.g. when restoring a validated backup. */
@@ -143,6 +160,7 @@ export const useBudgetStore = defineStore(
       spendingEntries,
       resetFilters,
       addTransaction,
+      importParsed,
       loadFromText,
       replaceTransactions,
       clear,
