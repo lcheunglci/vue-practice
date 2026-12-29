@@ -11,26 +11,13 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Refresh the README and AGENT documentation
-
-**Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
-
-**Scope:**
-
-- Document the app’s features, scripts, data storage keys, CSV format, and browser support.
-- Update `AGENT.MD` to match the current architecture and file layout.
-- Include the CI and formatting/test expectations.
-
-**Files:** `README.md`, `AGENT.MD`.
-
-**Done when:** a new contributor can understand and run the app from the docs alone.
-
----
+No open backlog items right now.
 
 ## Completed (for reference)
 
 These were discussed earlier and are already implemented:
 
+- Refreshed `README.md` and `AGENT.MD` to cover the current features, architecture, scripts, data storage keys, CSV/backup formats, browser support, accessibility conventions, and CI/formatting/test expectations.
 - Added loading and timeout/error fallbacks for the lazy-loaded Budget view, with a live loading status, a friendly retry panel, and an injected retry action that restarts the failed chunk load.
 - Added an accessibility and keyboard pass: the reminder dialog now uses `v-form` with field rules and inline validation, dialogs have labelled headings, decorative icons are hidden from screen readers, status/error messages use `aria-live` regions for import progress and success/failure feedback, and headings/contrast were reviewed across the views.
 - Added CSV import preview with valid/invalid row counts and per-line parse errors, an append/replace choice, a confirmation dialog before replacing a non-empty statement, and kept parse warnings separate from file-read errors.
