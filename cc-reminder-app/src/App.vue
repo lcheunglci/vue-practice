@@ -1,14 +1,31 @@
 <script setup lang="ts">
-import { defineAsyncComponent, ref } from 'vue';
+import { defineAsyncComponent, provide, ref } from 'vue';
 import ReminderView from './reminder-view.vue';
 import BackupView from './backup-view.vue';
+import BudgetLoading from './components/BudgetLoading.vue';
+import BudgetLoadError from './components/BudgetLoadError.vue';
+import { BUDGET_LOAD_RETRY_KEY } from './lib/budgetLoader';
 import 'vuetify/styles';
+
+const BUDGET_LOAD_TIMEOUT_MS = 10_000;
 
 // The budget view pulls in the CSV parser, so only load it when its tab
 // is first opened instead of shipping it in the initial bundle.
-const BudgetView = defineAsyncComponent(() => import('./budget-view.vue'));
+const BudgetView = defineAsyncComponent({
+  loader: () => import('./budget-view.vue'),
+  loadingComponent: BudgetLoading,
+  errorComponent: BudgetLoadError,
+  delay: 0,
+  timeout: BUDGET_LOAD_TIMEOUT_MS,
+});
 
 const tab = ref('reminders');
+const budgetLoadAttempt = ref(0);
+
+provide(BUDGET_LOAD_RETRY_KEY, () => {
+  // Re-mounting the async component wrapper makes it run the loader again.
+  budgetLoadAttempt.value += 1;
+});
 
 function scrollToTop(): void {
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -46,7 +63,7 @@ function scrollToTop(): void {
           <ReminderView />
         </v-window-item>
         <v-window-item value="budget">
-          <BudgetView />
+          <BudgetView :key="budgetLoadAttempt" />
         </v-window-item>
         <v-window-item value="backup">
           <BackupView />

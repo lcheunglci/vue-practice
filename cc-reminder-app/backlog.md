@@ -11,23 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add a loading/error fallback for the lazy budget view
-
-**Why:** `BudgetView` is lazy-loaded, but there is no loading or failure UI if its chunk is slow or fails to download.
-
-**Scope:**
-
-- Provide `loadingComponent`, `errorComponent`, and a timeout to `defineAsyncComponent`.
-- Add a retry action for failed chunk loads.
-- Keep the initial reminder tab unaffected.
-
-**Files:** `src/App.vue`, new small components if needed.
-
-**Done when:** slow or failed Budget-tab loads show clear feedback instead of a blank panel.
-
----
-
-## 2. Refresh the README and AGENT documentation
+## 1. Refresh the README and AGENT documentation
 
 **Why:** `README.md` is still the generic Vite starter, and `AGENT.MD` references outdated details such as the MDI font, Chart.js, and lightly used Pinia.
 
@@ -47,6 +31,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added loading and timeout/error fallbacks for the lazy-loaded Budget view, with a live loading status, a friendly retry panel, and an injected retry action that restarts the failed chunk load.
 - Added an accessibility and keyboard pass: the reminder dialog now uses `v-form` with field rules and inline validation, dialogs have labelled headings, decorative icons are hidden from screen readers, status/error messages use `aria-live` regions for import progress and success/failure feedback, and headings/contrast were reviewed across the views.
 - Added CSV import preview with valid/invalid row counts and per-line parse errors, an append/replace choice, a confirmation dialog before replacing a non-empty statement, and kept parse warnings separate from file-read errors.
 - Added manual budget transaction entry through an Add transaction dialog with shared amount/date validation, optional categories, filter reset so the new entry is visible, and persistence/export/backup support.
