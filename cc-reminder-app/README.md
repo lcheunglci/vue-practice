@@ -18,6 +18,7 @@ A Vue 3 + TypeScript + Vite web app for tracking credit-card bill reminders and 
 
 - Starts empty with options to **Load sample data**, add a transaction manually, or upload a CSV statement.
 - **Manual transactions**: description, amount, date, and optional category. Blank categories display and aggregate as `Uncategorized`. `Enter` submits the dialog from its fields, and filters reset so the new transaction is visible.
+- **Edit and delete individual rows**: every row in the Spending Breakdown table has Edit and Delete actions. Editing reuses the transaction dialog with the same validation, preserves row order, updates totals, and resets filters so the edited row stays visible. Deleting asks for confirmation in a dialog that identifies the transaction and removes only that row. Because transactions are matched by their current in-memory reference, CSV export and version 1 backups keep their existing shape.
 - **CSV upload**: `.csv` files up to 5 MB are read in the browser. The import preview shows valid/invalid counts, the first 5 valid rows, and every parse issue with its line number. You can append valid rows to the current statement or replace it; replacing a non-empty statement requires confirmation. Imports with zero valid rows cannot be committed.
 - Parse warnings are kept separate from file-read errors and remain visible with the loaded statement until the next import, backup restore, or clear.
 - **Filters**: description search (case-insensitive substring), category (including `Uncategorized`), and inclusive start/end dates. Filters narrow the summary totals, donut chart, category totals, and transaction table together, show a match count, can be cleared, and show an empty state when nothing matches. Filters are not persisted and never modify the underlying statement.
@@ -211,7 +212,7 @@ src/
   main.ts                     Bootstraps Vue, Pinia + persistence, and Vuetify icons
   App.vue                     App bar, tabs, and lazy-loaded Budget view fallbacks
   reminder-view.vue           Reminder lists, dialog, shortcuts, notifications
-  budget-view.vue             CSV import/preview, filters, entry dialog, table, chart
+  budget-view.vue             CSV import/preview, filters, add/edit/delete dialogs, table, chart
   backup-view.vue             Backup export/import and replace confirmation
   types.ts                    Shared Reminder and Transaction types
   components/

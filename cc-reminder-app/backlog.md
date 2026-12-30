@@ -11,25 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Add edit and delete actions for individual budget transactions
-
-**Why:** Imported and manually added rows can currently only be corrected or removed by replacing the whole statement or clearing it.
-
-**Scope:**
-
-- Add edit and delete actions to the Spending Breakdown table.
-- Reuse the Add Transaction dialog in edit mode with the same validation and optional category behavior.
-- Add confirmation or undo for row deletion.
-- Decide how to identify rows for editing/deleting (transactions currently have no `id`) while keeping CSV import/export and version 1 backups compatible.
-- Add store actions and tests; ensure edits persist and flow through CSV export and backups.
-
-**Files:** `src/stores/budget.ts`, `src/budget-view.vue`, `src/types.ts`, `src/lib/validation.ts`, `src/lib/backup.ts`, `src/__tests__/`.
-
-**Done when:** a user can fix or remove a single transaction without clearing or re-importing the statement, with persisted, exported, and backed-up data staying consistent.
-
----
-
-## 2. Add recurring/duplicate reminders and custom snooze
+## 1. Add recurring/duplicate reminders and custom snooze
 
 **Why:** Credit-card bills repeat on a schedule, but every reminder must currently be recreated manually. Snooze is limited to 1 day or 1 week, and there is no quick way to copy an existing reminder.
 
@@ -47,7 +29,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Confirm before Load sample data replaces a statement
+## 2. Confirm before Load sample data replaces a statement
 
 **Why:** CSV replace and Clear statement require confirmation, but loading sample data replaces an existing statement immediately and silently discards it.
 
@@ -64,7 +46,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add undo or confirmation for reminder deletion
+## 3. Add undo or confirmation for reminder deletion
 
 **Why:** Deleting a reminder is immediate and permanent, so an accidental click loses the reminder without recovery.
 
@@ -80,7 +62,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Improve CSV import compatibility and duplicate detection
+## 4. Improve CSV import compatibility and duplicate detection
 
 **Why:** The CSV parser currently expects fixed positional columns, strict `YYYY-MM-DD` dates, and numeric amounts. Real bank exports often use different headers, date formats, debit/credit columns, or duplicate rows.
 
@@ -98,7 +80,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Harden persisted-state recovery
+## 5. Harden persisted-state recovery
 
 **Why:** The custom `localStorage` deserializers call `JSON.parse` directly, so corrupted or partial stored JSON could throw during hydration. Storage can also be unavailable or full in some browser contexts.
 
@@ -115,7 +97,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Align lint/formatting configuration and CI checks
+## 6. Align lint/formatting configuration and CI checks
 
 **Why:** CI runs `npx eslint .` and `format:check` but does not run oxlint, `npm run lint` modifies files, and `.prettierrc` / `.prettierrc.json` contain conflicting settings (with `.prettierrc` currently taking precedence).
 
@@ -132,7 +114,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Add end-to-end smoke tests
+## 7. Add end-to-end smoke tests
 
 **Why:** Unit and component tests cover most logic, but there are no real-browser tests for tab navigation, dialogs, CSV upload/download, backup restore, or lazy chunk loading.
 
@@ -149,7 +131,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 9. Add transaction table sorting and large-statement handling
+## 8. Add transaction table sorting and large-statement handling
 
 **Why:** The breakdown table always follows CSV order, and large statements render every row at once, which can become difficult to review or slow to render.
 
@@ -166,7 +148,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 10. Make currency configurable
+## 9. Make currency configurable
 
 **Why:** `formatCurrency` is locale-aware but hard-codes USD, which limits use for non-US statements.
 
@@ -183,7 +165,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 11. Allow exporting the filtered CSV view
+## 10. Allow exporting the filtered CSV view
 
 **Why:** **Download CSV** always exports the full statement, which keeps exports complete, but users may also want a file containing only the rows matching their active filters.
 
@@ -204,6 +186,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Added edit and delete actions for individual budget transactions in the Spending Breakdown table. Editing reuses the shared transaction dialog with validation, preserves row order, resets filters so the edited row stays visible, and updates derived totals; deletion requires confirmation and removes only the selected row. Transactions are matched by their in-memory reference so CSV exports and version 1 backups stay compatible.
 - Refreshed `README.md` and `AGENT.MD` to cover the current features, architecture, scripts, data storage keys, CSV/backup formats, browser support, accessibility conventions, and CI/formatting/test expectations.
 - Added loading and timeout/error fallbacks for the lazy-loaded Budget view, with a live loading status, a friendly retry panel, and an injected retry action that restarts the failed chunk load.
 - Added an accessibility and keyboard pass: the reminder dialog now uses `v-form` with field rules and inline validation, dialogs have labelled headings, decorative icons are hidden from screen readers, status/error messages use `aria-live` regions for import progress and success/failure feedback, and headings/contrast were reviewed across the views.

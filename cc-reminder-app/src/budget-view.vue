@@ -69,8 +69,19 @@ const transactionDescription = ref('');
 const transactionAmount = ref('');
 const transactionCategory = ref('');
 const transactionFormError = ref('');
+const editingTransaction = ref<Transaction | null>(null);
+const deletingTransaction = ref<Transaction | null>(null);
+const showDeleteTransactionDialog = ref(false);
 const transactionDescriptionInput = ref<{ focus: () => void } | null>(null);
 const addTransactionButton = ref<{ $el: HTMLElement } | null>(null);
+
+const isEditingTransaction = computed(() => editingTransaction.value !== null);
+const deletingTransactionSummary = computed(() => {
+  const transaction = deletingTransaction.value;
+  if (!transaction) return '';
+  const description = transaction.description.trim() || 'Untitled transaction';
+  return `"${description}" (${formatCurrency(transaction.amount)} on ${transaction.date})`;
+});
 
 const MAX_CSV_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -313,6 +324,7 @@ const focusAddTransactionButton = async () => {
 };
 
 const openTransactionModal = () => {
+  editingTransaction.value = null;
   transactionDate.value = toDateKey(new Date());
   transactionDescription.value = '';
   transactionAmount.value = '';
@@ -322,12 +334,43 @@ const openTransactionModal = () => {
   void focusTransactionDescription();
 };
 
+const openEditTransactionModal = (transaction: Transaction) => {
+  editingTransaction.value = transaction;
+  transactionDate.value = transaction.date;
+  transactionDescription.value = transaction.description;
+  transactionAmount.value = String(transaction.amount);
+  transactionCategory.value = transaction.category;
+  transactionFormError.value = '';
+  showTransactionDialog.value = true;
+  void focusTransactionDescription();
+};
+
 const closeTransactionModal = () => {
   showTransactionDialog.value = false;
+  editingTransaction.value = null;
   void focusAddTransactionButton();
 };
 
-const addTransaction = () => {
+const openDeleteTransactionDialog = (transaction: Transaction) => {
+  deletingTransaction.value = transaction;
+  showDeleteTransactionDialog.value = true;
+};
+
+const cancelDeleteTransaction = () => {
+  showDeleteTransactionDialog.value = false;
+  deletingTransaction.value = null;
+};
+
+const confirmDeleteTransaction = () => {
+  const transaction = deletingTransaction.value;
+  if (!transaction) return;
+
+  budgetStore.deleteTransaction(transaction);
+  showDeleteTransactionDialog.value = false;
+  deletingTransaction.value = null;
+};
+
+const saveTransaction = () => {
   const description = transactionDescription.value.trim();
 
   if (!description) {
@@ -346,15 +389,25 @@ const addTransaction = () => {
     return;
   }
 
+  const payload: Transaction = {
+    date: transactionDate.value,
+    description,
+    amount,
+    category: transactionCategory.value.trim(),
+  };
+
   try {
-    budgetStore.addTransaction({
-      date: transactionDate.value,
-      description,
-      amount,
-      category: transactionCategory.value.trim(),
-    });
+    if (editingTransaction.value) {
+      const updated = budgetStore.updateTransaction(editingTransaction.value, payload);
+      if (!updated) {
+        transactionFormError.value = 'This transaction is no longer available.';
+        return;
+      }
+    } else {
+      budgetStore.addTransaction(payload);
+    }
   } catch {
-    transactionFormError.value = 'Could not add this transaction. Please try again.';
+    transactionFormError.value = `Could not ${isEditingTransaction.value ? 'update' : 'add'} this transaction. Please try again.`;
     return;
   }
 
@@ -380,7 +433,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
   }
 
   event.preventDefault();
-  addTransaction();
+  saveTransaction();
 };
 </script>
 
@@ -688,6 +741,7 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
               <th>Description</th>
               <th>Amount</th>
               <th>Category</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -705,6 +759,28 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
               </td>
               <td>
                 <v-chip size="small">{{ row.category || UNCATEGORIZED_CATEGORY }}</v-chip>
+              </td>
+              <td>
+                <div class="d-flex ga-1">
+                  <v-btn
+                    icon
+                    size="small"
+                    variant="text"
+                    :aria-label="`Edit transaction: ${row.description}`"
+                    @click="openEditTransactionModal(row)"
+                  >
+                    <v-icon aria-hidden="true">$pencil</v-icon>
+                  </v-btn>
+                  <v-btn
+                    icon
+                    size="small"
+                    variant="text"
+                    :aria-label="`Delete transaction: ${row.description}`"
+                    @click="openDeleteTransactionDialog(row)"
+                  >
+                    <v-icon aria-hidden="true">$delete</v-icon>
+                  </v-btn>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -735,12 +811,9 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
       @after-enter="focusTransactionDescription"
       @after-leave="focusAddTransactionButton"
     >
-      <v-card
-        aria-labelledby="add-transaction-dialog-title"
-        @keydown="handleTransactionDialogKeyDown"
-      >
-        <v-card-title id="add-transaction-dialog-title" tag="h2" class="text-h5">
-          Add Transaction
+      <v-card aria-labelledby="transaction-dialog-title" @keydown="handleTransactionDialogKeyDown">
+        <v-card-title id="transaction-dialog-title" tag="h2" class="text-h5">
+          {{ isEditingTransaction ? 'Edit Transaction' : 'Add Transaction' }}
         </v-card-title>
         <v-card-text>
           <v-text-field
@@ -779,7 +852,9 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="closeTransactionModal">Cancel</v-btn>
-          <v-btn color="primary" @click="addTransaction">Add</v-btn>
+          <v-btn color="primary" @click="saveTransaction">
+            {{ isEditingTransaction ? 'Save' : 'Add' }}
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -801,6 +876,28 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           <v-spacer />
           <v-btn variant="text" @click="showReplaceImportDialog = false">Cancel</v-btn>
           <v-btn color="error" @click="confirmReplaceImport">Replace</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+      v-model="showDeleteTransactionDialog"
+      max-width="460"
+      @after-leave="deletingTransaction = null"
+    >
+      <v-card aria-labelledby="delete-transaction-dialog-title">
+        <v-card-title id="delete-transaction-dialog-title" tag="h2" class="text-h5">
+          Delete transaction?
+        </v-card-title>
+        <v-card-text>
+          <template v-if="deletingTransaction">
+            This removes {{ deletingTransactionSummary }} from the statement. This cannot be undone.
+          </template>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="cancelDeleteTransaction">Cancel</v-btn>
+          <v-btn color="error" @click="confirmDeleteTransaction">Delete</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

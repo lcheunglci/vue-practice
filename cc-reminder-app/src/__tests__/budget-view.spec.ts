@@ -89,6 +89,21 @@ async function openAddTransactionDialog(wrapper: VueWrapper) {
   });
 }
 
+function findTransactionAction(wrapper: VueWrapper, label: string) {
+  const button = wrapper.findAll('button').find((item) => item.attributes('aria-label') === label);
+  if (!button) {
+    throw new Error(`Transaction action not found: ${label}`);
+  }
+  return button;
+}
+
+async function openEditTransactionDialog(wrapper: VueWrapper, description: string) {
+  await findTransactionAction(wrapper, `Edit transaction: ${description}`).trigger('click');
+  await vi.waitFor(() => {
+    expect(getTransactionDialog(wrapper).props('modelValue')).toBe(true);
+  });
+}
+
 async function waitForTransactionDialogToClose(wrapper: VueWrapper) {
   await vi.waitFor(() => {
     expect(getTransactionDialog(wrapper).props('modelValue')).toBe(false);
@@ -729,6 +744,124 @@ not-a-date,Broken,5.00,Food
     expect(document.body.textContent).toContain('Please select a valid transaction date.');
     expect(store.transactions).toHaveLength(0);
     expect(getTransactionDialog(wrapper).props('modelValue')).toBe(true);
+
+    wrapper.unmount();
+  });
+
+  it('edits a transaction from the breakdown table and updates totals', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-05,Utilities,89.99,Utilities`);
+    await nextTick();
+    store.descriptionFilter = 'groceries';
+    await nextTick();
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+
+    await openEditTransactionDialog(wrapper, 'Groceries');
+    expect(document.body.textContent).toContain('Edit Transaction');
+    expect(findTransactionField(wrapper, 'Description').props('modelValue')).toBe('Groceries');
+    expect(findTransactionField(wrapper, 'Amount').props('modelValue')).toBe('150.5');
+    expect(findTransactionField(wrapper, 'Date').props('modelValue')).toBe('2026-01-01');
+    expect(findTransactionField(wrapper, 'Category').props('modelValue')).toBe('Food');
+
+    findTransactionField(wrapper, 'Description').vm.$emit('update:modelValue', '  Groceries Run  ');
+    findTransactionField(wrapper, 'Amount').vm.$emit('update:modelValue', ' 120.25 ');
+    findTransactionField(wrapper, 'Date').vm.$emit('update:modelValue', '2026-01-02');
+    findTransactionField(wrapper, 'Category').vm.$emit('update:modelValue', '  Household  ');
+    await nextTick();
+    getDialogButton('Save').click();
+    await nextTick();
+    await waitForTransactionDialogToClose(wrapper);
+
+    expect(store.transactions).toEqual([
+      {
+        date: '2026-01-02',
+        description: 'Groceries Run',
+        amount: 120.25,
+        category: 'Household',
+      },
+      { date: '2026-01-05', description: 'Utilities', amount: 89.99, category: 'Utilities' },
+    ]);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.totalSpending).toBeCloseTo(210.24);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
+    expect(wrapper.get('tbody tr').text()).toContain('Groceries Run');
+    expect(wrapper.text()).toContain(formatCurrency(210.24));
+    expect(wrapper.text()).not.toContain(formatCurrency(240.49));
+
+    wrapper.unmount();
+  });
+
+  it('validates edited transaction fields without changing the transaction', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Coffee,4.50,Food');
+    await nextTick();
+
+    await openEditTransactionDialog(wrapper, 'Coffee');
+    findTransactionField(wrapper, 'Amount').vm.$emit('update:modelValue', 'not-a-number');
+    await nextTick();
+    getDialogButton('Save').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain(
+      'Please enter a valid amount (for example, 12.50).',
+    );
+    expect(store.transactions).toEqual([
+      { date: '2026-01-01', description: 'Coffee', amount: 4.5, category: 'Food' },
+    ]);
+    expect(getTransactionDialog(wrapper).props('modelValue')).toBe(true);
+
+    wrapper.unmount();
+  });
+
+  it('requires confirmation before deleting a single transaction', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-05,Utilities,89.99,Utilities`);
+    await nextTick();
+
+    await findTransactionAction(wrapper, 'Delete transaction: Groceries').trigger('click');
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(2);
+    expect(document.body.textContent).toContain('Delete transaction?');
+    expect(document.body.textContent).toContain(
+      `"Groceries" (${formatCurrency(150.5)} on 2026-01-01)`,
+    );
+
+    const cancelButton = await vi.waitFor(() => {
+      const button = Array.from(document.body.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Cancel',
+      );
+      expect(button).toBeTruthy();
+      return button as HTMLButtonElement;
+    });
+    cancelButton.click();
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(2);
+
+    await findTransactionAction(wrapper, 'Delete transaction: Groceries').trigger('click');
+    await nextTick();
+    const deleteButton = await vi.waitFor(() => {
+      const button = Array.from(document.body.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Delete',
+      );
+      expect(button).toBeTruthy();
+      return button as HTMLButtonElement;
+    });
+    deleteButton.click();
+    await nextTick();
+
+    expect(store.transactions).toEqual([
+      { date: '2026-01-05', description: 'Utilities', amount: 89.99, category: 'Utilities' },
+    ]);
+    expect(store.totalSpending).toBe(89.99);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1);
+    expect(wrapper.text()).not.toContain('Groceries');
+    expect(wrapper.text()).toContain(formatCurrency(89.99));
 
     wrapper.unmount();
   });

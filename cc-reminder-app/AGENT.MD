@@ -120,6 +120,10 @@ Other relevant files:
 ### Budget (`src/stores/budget.ts`, `src/budget-view.vue`)
 
 - `transactions` is the single source of truth. The summary cards, donut chart, category chips/list, and transaction table all derive from `filteredTransactions`, so they cannot disagree when filters or skipped CSV rows exist.
+- Transactions have no persisted `id`; edit and delete actions match the current row object reference in `transactions`. Keep that identity model unless intentionally migrating CSV, persistence, and backup formats together.
+  - `updateTransaction(original, next)` finds the matching row, validates/trims through the same helper as `addTransaction`, replaces the row in place (preserving order), resets filters so the edited row remains visible, and returns the normalized transaction or `null` if the row is stale.
+  - `deleteTransaction(transaction)` removes only the matching row, returns `false` when the row is no longer present, and leaves active filters alone.
+- The Add Transaction dialog doubles as the edit dialog. `editingTransaction` controls the Add/Edit heading and Add/Save button; editing pre-fills the raw amount as text, and both flows share the existing validation, `Enter` submission, focus handling, and live error alert. Delete works from row action buttons in the Spending Breakdown table and opens a confirmation dialog identifying the transaction; focus and headings follow the existing dialog conventions.
 - Filters:
   - `descriptionFilter`: trimmed, case-insensitive substring match.
   - `categoryFilter`: exact category match, with blank categories mapped to `Uncategorized`.
@@ -175,7 +179,7 @@ Other relevant files:
 ## Testing conventions
 
 - Specs live in `src/__tests__/` and run under Vitest + `jsdom`. `setup.ts` stubs `ResizeObserver` and `visualViewport` for Vuetify overlays/layout.
-- Test stores, CSV/backup/date/format helpers, chart behavior, view interactions, lazy fallback behavior, and backup flow. Add or update tests when changing behavior.
+- Test stores, CSV/backup/date/format helpers, chart behavior, view interactions (including row edit/delete actions), lazy fallback behavior, and backup flow. Add or update tests when changing behavior.
 - Clear `localStorage` in `beforeEach`/`afterEach` to isolate persisted stores.
 - Component tests mount Pinia (`createPinia()` + `piniaPluginPersistedstate`) and a minimal `createVuetify()` unless specifically testing icon aliases. Minimal Vuetify instances emit `Could not find aliased icon "$..."` warnings for app-specific `$` icons; these are expected, not failures.
 - Reminder dialog tests rely on synchronous validation after click/`Enter` plus `nextTick()`. Keep the synchronous error refs in step with `v-form` rules.

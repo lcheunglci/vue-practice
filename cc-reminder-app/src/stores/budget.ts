@@ -92,8 +92,8 @@ export const useBudgetStore = defineStore(
       endDateFilter.value = null;
     }
 
-    /** Add a single manually entered transaction to the current statement. */
-    function addTransaction(transaction: Transaction): Transaction {
+    /** Validate and normalize a manually entered or edited transaction. */
+    function normalizeTransactionInput(transaction: Transaction): Transaction {
       const normalized = normalizeTransaction({
         date: transaction.date,
         description: transaction.description.trim(),
@@ -103,11 +103,48 @@ export const useBudgetStore = defineStore(
       if (!normalized) {
         throw new Error('Invalid transaction.');
       }
+      return normalized;
+    }
 
+    /** Add a single manually entered transaction to the current statement. */
+    function addTransaction(transaction: Transaction): Transaction {
+      const normalized = normalizeTransactionInput(transaction);
       transactions.value.push(normalized);
       // Make sure the new entry is immediately visible even if filters were active.
       resetFilters();
       return normalized;
+    }
+
+    /**
+     * Update an existing transaction, matching it by its current object
+     * reference since transactions have no persisted id. Resets filters so the
+     * edited row remains visible and clears derived totals through reactivity.
+     */
+    function updateTransaction(
+      original: Transaction,
+      transaction: Transaction,
+    ): Transaction | null {
+      const index = transactions.value.indexOf(original);
+      if (index === -1) return null;
+
+      const normalized = normalizeTransactionInput(transaction);
+      transactions.value = transactions.value.map((row, rowIndex) =>
+        rowIndex === index ? normalized : row,
+      );
+      resetFilters();
+      return normalized;
+    }
+
+    /**
+     * Delete a single existing transaction by its current object reference.
+     * Returns false when the row is no longer part of the statement.
+     */
+    function deleteTransaction(transaction: Transaction): boolean {
+      const index = transactions.value.indexOf(transaction);
+      if (index === -1) return false;
+
+      transactions.value = transactions.value.filter((_, rowIndex) => rowIndex !== index);
+      return true;
     }
 
     /**
@@ -160,6 +197,8 @@ export const useBudgetStore = defineStore(
       spendingEntries,
       resetFilters,
       addTransaction,
+      updateTransaction,
+      deleteTransaction,
       importParsed,
       loadFromText,
       replaceTransactions,

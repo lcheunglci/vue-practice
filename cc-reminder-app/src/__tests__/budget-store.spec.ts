@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { parseCSV } from '../lib/csv';
+import { parseCSV, transactionsToCSV } from '../lib/csv';
+import { serializeBackup } from '../lib/backup';
 import { BUDGET_STORAGE_KEY, useBudgetStore } from '../stores/budget';
 import { createTestPinia } from './helpers';
 
@@ -263,6 +264,109 @@ not-a-date,Broken,10.00,Other
       }),
     ).toThrow('Invalid transaction.');
     expect(store.transactions).toHaveLength(0);
+  });
+
+  it('updates an existing transaction, resets filters, and reflects it in persistence, CSV, and backups', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Groceries,150.50,Food
+2026-01-05,Utilities,89.99,Utilities`);
+    const original = store.transactions[0]!;
+    const untouched = store.transactions[1]!;
+    store.descriptionFilter = 'groceries';
+    store.categoryFilter = 'Food';
+
+    const updated = store.updateTransaction(original, {
+      date: '2026-01-02',
+      description: '  Groceries run  ',
+      amount: 120.25,
+      category: '  Household  ',
+    });
+
+    expect(updated).toEqual({
+      date: '2026-01-02',
+      description: 'Groceries run',
+      amount: 120.25,
+      category: 'Household',
+    });
+    expect(store.transactions).toEqual([updated, untouched]);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.spendingCategories).toEqual({ Household: 120.25, Utilities: 89.99 });
+    expect(store.totalSpending).toBeCloseTo(210.24);
+
+    store.$persist();
+    const persisted = JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY) as string);
+    expect(persisted[0]).toEqual(updated);
+    expect(transactionsToCSV(store.transactions)).toContain(
+      '2026-01-02,Groceries run,120.25,Household',
+    );
+    const backup = JSON.parse(serializeBackup([], store.transactions));
+    expect(backup.transactions[0]).toEqual(updated);
+  });
+
+  it('rejects invalid updates and reports missing transactions without changing data', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Groceries,150.50,Food');
+    const original = store.transactions[0]!;
+    const snapshot = JSON.stringify(store.transactions);
+
+    expect(() =>
+      store.updateTransaction(original, {
+        date: '2026-02-31',
+        description: 'Broken date',
+        amount: 10,
+        category: 'Food',
+      }),
+    ).toThrow('Invalid transaction.');
+    expect(() =>
+      store.updateTransaction(original, {
+        date: '2026-01-01',
+        description: 'Broken amount',
+        amount: Number.NaN,
+        category: 'Food',
+      }),
+    ).toThrow('Invalid transaction.');
+    expect(JSON.stringify(store.transactions)).toBe(snapshot);
+
+    expect(
+      store.updateTransaction({ ...original }, { ...original, description: 'Stale row' }),
+    ).toBeNull();
+    expect(store.deleteTransaction({ ...original })).toBe(false);
+    expect(store.transactions).toEqual([original]);
+  });
+
+  it('deletes a single transaction by reference and leaves identical rows intact', () => {
+    createTestPinia();
+    const store = useBudgetStore();
+    store.loadFromText(`Date,Description,Amount,Category
+2026-01-01,Coffee,4.50,Food
+2026-01-01,Coffee,4.50,Food
+2026-01-02,Lunch,10.00,Food`);
+    const first = store.transactions[0]!;
+    const second = store.transactions[1]!;
+    const third = store.transactions[2]!;
+    store.descriptionFilter = 'coffee';
+
+    expect(store.filteredTransactions).toHaveLength(2);
+    expect(store.deleteTransaction(store.filteredTransactions[0]!)).toBe(true);
+
+    expect(store.transactions).toHaveLength(2);
+    expect(store.transactions[0]).toEqual(second);
+    expect(store.transactions[1]).toEqual(third);
+    expect(store.hasActiveFilters).toBe(true);
+    expect(store.filteredTransactions).toHaveLength(1);
+    expect(store.totalSpending).toBeCloseTo(4.5);
+    store.resetFilters();
+    expect(store.totalSpending).toBeCloseTo(14.5);
+    expect(store.deleteTransaction(first)).toBe(false);
+    expect(store.transactions[0]).toEqual(second);
+
+    store.$persist();
+    const persisted = JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY) as string);
+    expect(persisted).toHaveLength(2);
+    expect(persisted.map((row: { amount: number }) => row.amount)).toEqual([4.5, 10]);
   });
 
   it('appends a parsed CSV import, resets filters, and reports skipped rows', () => {
