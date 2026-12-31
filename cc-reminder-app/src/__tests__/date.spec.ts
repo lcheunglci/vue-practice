@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addDaysToDateKey, isValidDateKey, toDateKey } from '../lib/date';
+import { addDaysToDateKey, addMonthsToDateKey, isValidDateKey, toDateKey } from '../lib/date';
 
 describe('toDateKey', () => {
   it('uses the local calendar date rather than the UTC date', () => {
@@ -32,5 +32,18 @@ describe('addDaysToDateKey', () => {
     expect(addDaysToDateKey('2026-01-30', 3)).toBe('2026-02-02');
     expect(addDaysToDateKey('2026-12-30', 3)).toBe('2027-01-02');
     expect(addDaysToDateKey('2024-02-28', 1)).toBe('2024-02-29');
+  });
+});
+
+describe('addMonthsToDateKey', () => {
+  it('adds calendar months across year boundaries', () => {
+    expect(addMonthsToDateKey('2026-12-15', 1)).toBe('2027-01-15');
+    expect(addMonthsToDateKey('2026-01-15', 12)).toBe('2027-01-15');
+  });
+
+  it('clamps month-end dates to the last day of the target month', () => {
+    expect(addMonthsToDateKey('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonthsToDateKey('2024-01-31', 1)).toBe('2024-02-29');
+    expect(addMonthsToDateKey('2026-03-31', 1)).toBe('2026-04-30');
   });
 });

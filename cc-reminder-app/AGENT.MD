@@ -105,17 +105,21 @@ Other relevant files:
   - `overdueReminders`: open reminders with `date < today`, sorted by date ascending.
   - `completedReminders`: reminders with `completedAt`, sorted by completion timestamp descending.
 - Day rollover is reactive: `checkDueReminders()` runs on mount, window focus, visible-tab changes, and a 60-second interval. Store listeners/timer are cleaned up with `onScopeDispose`.
-- `addReminder` generates IDs with `crypto.randomUUID()` when available, otherwise a timestamp fallback.
-- `updateReminder` trims the description, preserves `id`, `createdAt`, and `completedAt`, and clears `notifiedOn` only when the due date changes.
+- `addReminder` generates IDs with `crypto.randomUUID()` when available, otherwise a timestamp fallback. It accepts a `ReminderRecurrence` (`'none' | 'weekly' | 'monthly'`, default `'none'`) and rejects invalid values.
+- `updateReminder` trims the description, preserves `id`, `createdAt`, and `completedAt`, and clears `notifiedOn` only when the due date changes. Passing a recurrence updates it; omitting it preserves the existing recurrence. Invalid recurrences throw.
+- `duplicateReminder(id)` creates a new open copy with the same date, description, and recurrence, a fresh ID/`createdAt`, and `completedAt`/`notifiedOn` cleared. It returns `null` for a missing ID.
+- `completeReminder(id)` marks an open reminder complete and returns the newly created next occurrence for recurring reminders (or `null`). Weekly advances 7 days; monthly advances one calendar month via `addMonthsToDateKey`, clamping month-end dates to the last day of the target month. The completed occurrence stays in history; the next occurrence has a new ID, no completion/notification markers, and keeps the recurrence. Completing an already-completed reminder does nothing.
 - `snoozeReminder(id, days)` accepts positive integers (the UI offers 1 day and 1 week). It bases the new date on `max(today, due date)`, so overdue reminders move from today while future reminders move forward from their due date, and resets `notifiedOn`.
+- `snoozeReminderToDate(id, dueDate)` moves a reminder to an explicitly chosen valid due date and resets `notifiedOn`. The UI's custom snooze dialog defaults to one day after `max(today, due date)`; invalid dates throw and missing IDs return `null`.
 - Notifications are opt-in via `requestNotificationPermission()`. `notifyDueReminders()` only runs when permission is `granted`, only notifies open reminders due today or overdue, and uses `notifiedOn` to send at most once per due date. Unsupported and error states are surfaced without breaking the app.
-- The add/edit dialog uses `v-form` rules plus synchronous `descriptionError`/`dueDateError` refs bound to `error-messages` so feedback is immediate. Keep these in sync if validation changes.
+- The add/edit dialog uses `v-form` rules plus synchronous `descriptionError`/`dueDateError` refs bound to `error-messages` so feedback is immediate. The native Repeat `<select>` (`#reminder-recurrence`) maps to `reminder.recurrence`; keep validation refs and recurrence options in sync if either changes.
 - Shortcuts and focus:
   - Global `Ctrl+N` opens the add dialog and suppresses the browser default.
   - `Escape` closes the dialog when open.
   - `Enter` submits from form fields, ignoring composing IME input, buttons, links, textareas, and contenteditable elements.
   - Description receives focus on open; focus returns to the Add Reminder button after closing.
-  - New/edited/snoozed reminders highlight for 1.5 seconds; the animation is disabled under `prefers-reduced-motion`.
+  - New/edited/duplicated/snoozed reminders and newly generated recurring occurrences highlight for 1.5 seconds; the animation is disabled under `prefers-reduced-motion`.
+  - Upcoming, overdue, and completed rows show a repeats label for recurring reminders. Every open/completed row has a Duplicate action, and open rows have a Snooze menu with 1 day, 1 week, and **Snooze to date...** (opens a validated dialog).
 
 ### Budget (`src/stores/budget.ts`, `src/budget-view.vue`)
 
@@ -155,7 +159,7 @@ Other relevant files:
 - Storage keys:
   - `cc-reminders` — JSON array of `Reminder` objects. Serializer writes only the array; deserializer tolerates both the array and a legacy `{ reminders: [...] }` wrapper.
   - `cc-budget` — JSON array of `Transaction` objects. Serializer writes only the array; deserializer tolerates both the array and a legacy `{ transactions: [...] }` wrapper.
-- Hydration runs persisted entries through `normalizePersistedReminders` / `normalizePersistedTransactions` and drops invalid entries. `normalizeDate` converts legacy ISO timestamps to local `YYYY-MM-DD` keys using local date math. Reminder `notifiedOn` is kept only when it matches the normalized due date.
+- Hydration runs persisted entries through `normalizePersistedReminders` / `normalizePersistedTransactions` and drops invalid entries. `normalizeDate` converts legacy ISO timestamps to local `YYYY-MM-DD` keys using local date math. Reminder `notifiedOn` is kept only when it matches the normalized due date. Missing or invalid reminder `recurrence` values normalize to `'none'`, keeping older persisted data and version 1 backups compatible while new exports include the field.
 - Transient state — filters, CSV parse warnings, import/status messages, and notification errors — is not persisted.
 - Use the shared `Reminder` and `Transaction` types from `src/types.ts`; avoid introducing `any`.
 
@@ -169,7 +173,7 @@ Other relevant files:
 ## UI and accessibility conventions
 
 - Vuetify components are auto-imported by `vite-plugin-vuetify`; do not manually import them in SFCs. Script imports are for Vue/Pinia APIs, local helpers, and types.
-- Icons use the tree-shaken `@mdi/js` SVG set via aliases in `src/lib/icons.ts` (rendered as `$alias`). Add new icons by importing the `mdi*` path and adding an alias; never reintroduce `@mdi/font`, a CDN stylesheet, or import the full icon set.
+- Icons use the tree-shaken `@mdi/js` SVG set via aliases in `src/lib/icons.ts` (rendered as `$alias`, including `$contentCopy` for Duplicate actions). Add new icons by importing the `mdi*` path and adding an alias; never reintroduce `@mdi/font`, a CDN stylesheet, or import the full icon set.
 - Decorative icons use `aria-hidden="true"`. Dialogs are labelled with semantic headings via `aria-labelledby`; page/section structure uses `h1`/`h2`/`h3` appropriately.
 - Use `aria-live` regions (`role="status"` polite for progress/success, `role="alert"` assertive for errors) for asynchronous feedback. Scope test selectors when multiple live regions can appear.
 - Prefer `text-medium-emphasis` and theme tokens over fixed grey classes for contrast.
@@ -182,7 +186,7 @@ Other relevant files:
 - Test stores, CSV/backup/date/format helpers, chart behavior, view interactions (including row edit/delete actions), lazy fallback behavior, and backup flow. Add or update tests when changing behavior.
 - Clear `localStorage` in `beforeEach`/`afterEach` to isolate persisted stores.
 - Component tests mount Pinia (`createPinia()` + `piniaPluginPersistedstate`) and a minimal `createVuetify()` unless specifically testing icon aliases. Minimal Vuetify instances emit `Could not find aliased icon "$..."` warnings for app-specific `$` icons; these are expected, not failures.
-- Reminder dialog tests rely on synchronous validation after click/`Enter` plus `nextTick()`. Keep the synchronous error refs in step with `v-form` rules.
+- Reminder dialog tests rely on synchronous validation after click/`Enter` plus `nextTick()`. Keep the synchronous error refs in step with `v-form` rules. Recurrence is changed in tests by setting `#reminder-recurrence` and dispatching `change`; custom snooze tests use the menu item and the dialog's date input.
 - For lazy-loading tests, mock `../budget-view.vue` with `vi.hoisted`/`vi.mock`, use `flushPromises()` for resolved/rejected loads, and fake timers for the 10-second timeout (see `src/__tests__/budget-load-fallback.spec.ts`).
 - Avoid relying on exact test counts or timing-sensitive sleeps; wait on DOM assertions or `flushPromises()`.
 

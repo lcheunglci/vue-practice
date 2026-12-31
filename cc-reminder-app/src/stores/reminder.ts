@@ -1,8 +1,12 @@
 import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref } from 'vue';
-import type { Reminder } from '../types';
-import { addDaysToDateKey, toDateKey } from '../lib/date';
-import { normalizeDate, normalizePersistedReminders } from '../lib/validation';
+import type { Reminder, ReminderRecurrence } from '../types';
+import { addDaysToDateKey, addMonthsToDateKey, toDateKey } from '../lib/date';
+import {
+  isReminderRecurrence,
+  normalizeDate,
+  normalizePersistedReminders,
+} from '../lib/validation';
 
 /** Number of days ahead that count as "upcoming". */
 const UPCOMING_WINDOW_DAYS = 7;
@@ -20,6 +24,20 @@ function createReminderId(): string {
   }
 
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function validateRecurrence(recurrence: ReminderRecurrence): ReminderRecurrence {
+  if (!isReminderRecurrence(recurrence)) {
+    throw new Error(`Invalid reminder recurrence: ${String(recurrence)}`);
+  }
+  return recurrence;
+}
+
+/** Next due date for a recurrence, or null for a one-off reminder. */
+function getNextRecurringDate(dueDate: string, recurrence: ReminderRecurrence): string | null {
+  if (recurrence === 'weekly') return addDaysToDateKey(dueDate, 7);
+  if (recurrence === 'monthly') return addMonthsToDateKey(dueDate, 1);
+  return null;
 }
 
 /** Browser notification permission, plus a state for browsers without the API. */
@@ -181,11 +199,16 @@ export const useReminderStore = defineStore(
     }
 
     /** Create and store a reminder for the given due date (YYYY-MM-DD). */
-    function addReminder(description: string, dueDate: string): Reminder {
+    function addReminder(
+      description: string,
+      dueDate: string,
+      recurrence: ReminderRecurrence = 'none',
+    ): Reminder {
       const normalizedDate = normalizeDate(dueDate);
       if (!normalizedDate) {
         throw new Error(`Invalid reminder due date: ${dueDate}`);
       }
+      const normalizedRecurrence = validateRecurrence(recurrence);
 
       const reminder: Reminder = {
         id: createReminderId(),
@@ -194,16 +217,23 @@ export const useReminderStore = defineStore(
         createdAt: new Date().toISOString(),
         completedAt: null,
         notifiedOn: null,
+        recurrence: normalizedRecurrence,
       };
       reminders.value.push(reminder);
       return reminder;
     }
 
     /**
-     * Update an existing reminder's description and due date while keeping
-     * its identity, creation time, and completion state intact.
+     * Update an existing reminder's description, due date, and optional
+     * recurrence while keeping its identity, creation time, and completion
+     * state intact. Omitting recurrence preserves the current schedule.
      */
-    function updateReminder(id: string, description: string, dueDate: string): Reminder | null {
+    function updateReminder(
+      id: string,
+      description: string,
+      dueDate: string,
+      recurrence?: ReminderRecurrence,
+    ): Reminder | null {
       const reminder = reminders.value.find((item) => item.id === id);
       if (!reminder) return null;
 
@@ -212,7 +242,11 @@ export const useReminderStore = defineStore(
         throw new Error(`Invalid reminder due date: ${dueDate}`);
       }
 
+      const normalizedRecurrence =
+        recurrence === undefined ? reminder.recurrence : validateRecurrence(recurrence);
+
       reminder.description = description.trim();
+      reminder.recurrence = normalizedRecurrence;
       if (reminder.date !== normalizedDate) {
         reminder.date = normalizedDate;
         // A reminder rescheduled to a different day should be eligible to
@@ -220,6 +254,27 @@ export const useReminderStore = defineStore(
         reminder.notifiedOn = null;
       }
       return reminder;
+    }
+
+    /**
+     * Copy an existing reminder into a new open instance for the same due date,
+     * carrying over recurrence but clearing completion and notification state.
+     */
+    function duplicateReminder(id: string): Reminder | null {
+      const original = reminders.value.find((item) => item.id === id);
+      if (!original) return null;
+
+      const duplicate: Reminder = {
+        id: createReminderId(),
+        date: original.date,
+        description: original.description,
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+        notifiedOn: null,
+        recurrence: original.recurrence,
+      };
+      reminders.value.push(duplicate);
+      return duplicate;
     }
 
     /**
@@ -241,11 +296,46 @@ export const useReminderStore = defineStore(
       return reminder;
     }
 
-    function completeReminder(id: string): void {
+    /** Move a reminder to an explicitly chosen due date and reset notification state. */
+    function snoozeReminderToDate(id: string, dueDate: string): Reminder | null {
       const reminder = reminders.value.find((item) => item.id === id);
-      if (reminder && !reminder.completedAt) {
-        reminder.completedAt = new Date().toISOString();
+      if (!reminder) return null;
+
+      const normalizedDate = normalizeDate(dueDate);
+      if (!normalizedDate) {
+        throw new Error(`Invalid reminder due date: ${dueDate}`);
       }
+
+      reminder.date = normalizedDate;
+      reminder.notifiedOn = null;
+      return reminder;
+    }
+
+    /**
+     * Mark a reminder complete. Recurring reminders also get one new open
+     * occurrence due one period after the completed reminder's due date,
+     * with a fresh ID and no completion or notification markers. Returns the
+     * created next occurrence when one is generated.
+     */
+    function completeReminder(id: string): Reminder | null {
+      const reminder = reminders.value.find((item) => item.id === id);
+      if (!reminder || reminder.completedAt) return null;
+
+      reminder.completedAt = new Date().toISOString();
+      const nextDate = getNextRecurringDate(reminder.date, reminder.recurrence);
+      if (!nextDate) return null;
+
+      const nextReminder: Reminder = {
+        id: createReminderId(),
+        date: nextDate,
+        description: reminder.description,
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+        notifiedOn: null,
+        recurrence: reminder.recurrence,
+      };
+      reminders.value.push(nextReminder);
+      return nextReminder;
     }
 
     function reopenReminder(id: string): void {
@@ -278,7 +368,9 @@ export const useReminderStore = defineStore(
       notificationError,
       addReminder,
       updateReminder,
+      duplicateReminder,
       snoozeReminder,
+      snoozeReminderToDate,
       completeReminder,
       reopenReminder,
       deleteReminder,

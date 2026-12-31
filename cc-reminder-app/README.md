@@ -7,10 +7,11 @@ A Vue 3 + TypeScript + Vite web app for tracking credit-card bill reminders and 
 ### Reminders
 
 - **Upcoming**, **Overdue**, and **Completed** reminder lists. Upcoming covers open reminders due today through the next 7 days; overdue covers open reminders before today. Completed reminders are shown newest-first.
-- Add, edit, delete, complete/reopen, and snooze reminders. Editing preserves a reminder's identity, creation time, and completion state.
-- Snooze options move a reminder forward by 1 day or 1 week. Overdue reminders snooze from today; future reminders snooze from their due date.
+- Add, edit, duplicate, delete, complete/reopen, and snooze reminders. Editing preserves a reminder's identity, creation time, and completion state.
+- Optional recurrence repeats a reminder weekly or monthly. Completing a recurring reminder keeps the completed occurrence in history and creates one new open occurrence due exactly one calendar period after the original due date (month-end dates clamp to the last day of a shorter month), with a new ID and reset completion/notification markers. Duplicating creates a new open copy for the same due date with completion and notification markers cleared.
+- Snooze options move a reminder forward by 1 day or 1 week, or to a custom date chosen in a dialog (defaulting to one day after today or the existing due date, whichever is later). Overdue reminders snooze from today; future reminders snooze from their due date. Snoozing resets the notification marker.
 - Inline form validation with a required description and valid due date. The due date defaults to today in the local calendar.
-- Keyboard and focus support: `Ctrl+N` opens the add-reminder dialog, `Escape` closes it, and `Enter` submits from the form fields. The description field is focused when the dialog opens and focus returns to **Add Reminder** after closing. Newly added, edited, or snoozed reminders briefly highlight (respecting `prefers-reduced-motion`).
+- Keyboard and focus support: `Ctrl+N` opens the add-reminder dialog, `Escape` closes it, and `Enter` submits from the form fields. The description field is focused when the dialog opens and focus returns to **Add Reminder** after closing. Newly added, edited, duplicated, snoozed, or automatically generated recurring reminders briefly highlight (respecting `prefers-reduced-motion`).
 - Optional browser notifications for reminders due today or overdue. Notifications require explicit permission, are sent once per due date, and only run while the app is open (on load, focus, tab visibility changes, and a one-minute interval). Denied and unsupported states are shown clearly.
 - Reminders are persisted locally, and reminders due dates are stored as local `YYYY-MM-DD` calendar dates so they do not shift across time zones.
 
@@ -118,13 +119,15 @@ Pinia stores persist to `localStorage` through `pinia-plugin-persistedstate`. On
   "description": "Credit card bill due",
   "createdAt": "2026-12-01T09:00:00.000Z",
   "completedAt": null,
-  "notifiedOn": null
+  "notifiedOn": null,
+  "recurrence": "none"
 }
 ```
 
 - `date` is a local calendar date key.
 - `completedAt` is an ISO timestamp when completed, otherwise `null`.
 - `notifiedOn` records the due date for which a due notification was sent, or `null`.
+- `recurrence` is `"none"`, `"weekly"`, or `"monthly"`. Older persisted reminders and backups without this field normalize to `"none"`.
 
 `Transaction` shape:
 
@@ -178,7 +181,8 @@ Backups are pretty-printed JSON with schema version 1:
       "description": "Credit card bill due",
       "createdAt": "2026-12-01T09:00:00.000Z",
       "completedAt": null,
-      "notifiedOn": null
+      "notifiedOn": null,
+      "recurrence": "none"
     }
   ],
   "transactions": [
@@ -192,7 +196,7 @@ Backups are pretty-printed JSON with schema version 1:
 }
 ```
 
-`exportedAt` is informational. On import, the file must be valid JSON, contain a JSON object with version `1`, include `reminders` and `transactions` arrays, and pass validation for every entry. Any failure rejects the entire file without partially changing current data.
+`exportedAt` is informational. On import, the file must be valid JSON, contain a JSON object with version `1`, include `reminders` and `transactions` arrays, and pass validation for every entry. Any failure rejects the entire file without partially changing current data. Version 1 backups created before recurrence existed remain compatible; missing or invalid reminder recurrence values normalize to `"none"`.
 
 ## Browser support
 
@@ -211,7 +215,7 @@ Browser notifications are optional. Where the `Notification` API is unavailable 
 src/
   main.ts                     Bootstraps Vue, Pinia + persistence, and Vuetify icons
   App.vue                     App bar, tabs, and lazy-loaded Budget view fallbacks
-  reminder-view.vue           Reminder lists, dialog, shortcuts, notifications
+  reminder-view.vue           Reminder lists, add/edit/duplicate/snooze dialogs, shortcuts, notifications
   budget-view.vue             CSV import/preview, filters, add/edit/delete dialogs, table, chart
   backup-view.vue             Backup export/import and replace confirmation
   types.ts                    Shared Reminder and Transaction types

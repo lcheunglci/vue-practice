@@ -31,3 +31,18 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   date.setDate(date.getDate() + days);
   return toDateKey(date);
 }
+
+/**
+ * Add calendar months to a valid YYYY-MM-DD date key using local calendar
+ * math. If the target month is shorter, clamp to its last day (for example,
+ * January 31 plus one month becomes February 28 or 29).
+ */
+export function addMonthsToDateKey(dateKey: string, months: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const targetMonthIndex = month! - 1 + months;
+  const targetYear = year! + Math.floor(targetMonthIndex / 12);
+  const normalizedMonthIndex = ((targetMonthIndex % 12) + 12) % 12;
+  const lastDayOfMonth = new Date(targetYear, normalizedMonthIndex + 1, 0).getDate();
+  const targetDay = Math.min(day!, lastDayOfMonth);
+  return toDateKey(new Date(targetYear, normalizedMonthIndex, targetDay));
+}

@@ -79,6 +79,26 @@ async function snoozeViaMenu(wrapper: VueWrapper, label: string) {
   await nextTick();
 }
 
+function getRepeatSelect(): HTMLSelectElement {
+  const select = document.body.querySelector<HTMLSelectElement>('#reminder-recurrence');
+  if (!select) {
+    throw new Error('Repeat select not found');
+  }
+  return select;
+}
+
+function setSelect(input: HTMLSelectElement, value: string) {
+  input.value = value;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+async function waitForSnoozeDialog() {
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain('Snooze Reminder');
+    expect(document.body.querySelector('input[type="date"]')).not.toBeNull();
+  });
+}
+
 describe('ReminderView keyboard shortcuts', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -172,9 +192,13 @@ describe('ReminderView form flows', () => {
     const form = wrapper.findComponent({ name: 'VForm' });
     expect(form.exists()).toBe(true);
     const fields = form.findAllComponents({ name: 'VTextField' });
-    expect(fields).toHaveLength(2);
-    expect(fields[0]!.props('rules')).toHaveLength(1);
-    expect(fields[1]!.props('rules')).toHaveLength(1);
+    const descriptionField = fields.find((field) => field.props('label') === 'Description');
+    const dueDateField = fields.find((field) => field.props('label') === 'Due date');
+    expect(descriptionField).toBeTruthy();
+    expect(dueDateField).toBeTruthy();
+    expect(descriptionField!.props('rules')).toHaveLength(1);
+    expect(dueDateField!.props('rules')).toHaveLength(1);
+    expect(getRepeatSelect()).toBeTruthy();
     expect(document.body.querySelector('#reminder-dialog-title')?.textContent).toContain(
       'Add Reminder',
     );
@@ -410,6 +434,53 @@ describe('ReminderView form flows', () => {
 
     wrapper.unmount();
   });
+
+  it('adds a reminder with an optional recurrence schedule', async () => {
+    const { wrapper, store } = mountView();
+    const dueDate = toDateKey(new Date());
+
+    await openAddDialog(wrapper);
+    const repeatSelect = getRepeatSelect();
+    expect(repeatSelect.value).toBe('none');
+    setSelect(repeatSelect, 'weekly');
+    await nextTick();
+    const descriptionInput = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    setInput(descriptionInput, 'Weekly bill');
+    setInput(document.body.querySelector('input[type="date"]') as HTMLInputElement, dueDate);
+    getDialogButton('Add').click();
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.recurrence).toBe('weekly');
+    expect(wrapper.text()).toContain('Repeats weekly');
+
+    wrapper.unmount();
+  });
+
+  it('duplicates a reminder from the list and highlights the copy', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const original = store.addReminder('Pay card', today, 'monthly');
+    store.completeReminder(original.id);
+    await nextTick();
+
+    await wrapper.get('[aria-label="Duplicate reminder"]').trigger('click');
+    await nextTick();
+
+    expect(store.reminders).toHaveLength(3);
+    const duplicate = store.reminders[2]!;
+    expect(duplicate.id).not.toBe(original.id);
+    expect(duplicate.description).toBe('Pay card');
+    expect(duplicate.date).toBe(today);
+    expect(duplicate.recurrence).toBe('monthly');
+    expect(duplicate.completedAt).toBeNull();
+    expect(duplicate.notifiedOn).toBeNull();
+    expect(wrapper.findAll('.reminder-item--added')).toHaveLength(1);
+    expect(wrapper.get('.reminder-item--added').text()).toContain('Repeats monthly');
+
+    wrapper.unmount();
+  });
 });
 
 describe('ReminderView editing and snoozing', () => {
@@ -494,6 +565,28 @@ describe('ReminderView editing and snoozing', () => {
     wrapper.unmount();
   });
 
+  it('prefills and updates the recurrence schedule when editing', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const reminder = store.addReminder('Pay card', today, 'weekly');
+    await nextTick();
+
+    await openEditDialog(wrapper);
+    const repeatSelect = getRepeatSelect();
+    expect(repeatSelect.value).toBe('weekly');
+    setSelect(repeatSelect, 'monthly');
+    await nextTick();
+    getDialogButton('Save').click();
+    await nextTick();
+    await waitForDialogToClose(wrapper);
+
+    expect(store.reminders[0]!.id).toBe(reminder.id);
+    expect(store.reminders[0]!.recurrence).toBe('monthly');
+    expect(wrapper.text()).toContain('Repeats monthly');
+
+    wrapper.unmount();
+  });
+
   it('edits a completed reminder without changing its completion state', async () => {
     const { wrapper, store } = mountView();
     const today = toDateKey(new Date());
@@ -565,6 +658,58 @@ describe('ReminderView editing and snoozing', () => {
 
     wrapper.unmount();
   });
+
+  it('snoozes a reminder to a custom date chosen in the dialog', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const chosenDate = addDaysToDateKey(today, 5);
+    const reminder = store.addReminder('Pay card', today);
+    reminder.notifiedOn = today;
+    await nextTick();
+
+    await snoozeViaMenu(wrapper, 'Snooze to date...');
+    await waitForSnoozeDialog();
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(dateInput.value).toBe(addDaysToDateKey(today, 1));
+    setInput(dateInput, chosenDate);
+    getDialogButton('Snooze').click();
+    await nextTick();
+
+    expect(store.reminders[0]!.id).toBe(reminder.id);
+    expect(store.reminders[0]!.date).toBe(chosenDate);
+    expect(store.reminders[0]!.notifiedOn).toBeNull();
+    expect(store.reminders[0]!.recurrence).toBe('none');
+    expect(wrapper.findAll('.reminder-item--added')).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(wrapper.findAllComponents({ name: 'VDialog' })[1]!.props('modelValue')).toBe(false);
+    });
+
+    wrapper.unmount();
+  });
+
+  it('validates a custom snooze date without changing the reminder', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const reminder = store.addReminder('Pay card', today);
+    await nextTick();
+
+    await snoozeViaMenu(wrapper, 'Snooze to date...');
+    await waitForSnoozeDialog();
+    const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    setInput(dateInput, '');
+    getDialogButton('Snooze').click();
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Please select a valid snooze date.');
+    expect(store.reminders[0]!.date).toBe(today);
+
+    getDialogButton('Cancel').click();
+    await nextTick();
+    expect(wrapper.findAllComponents({ name: 'VDialog' })[1]!.props('modelValue')).toBe(false);
+    expect(reminder.date).toBe(today);
+
+    wrapper.unmount();
+  });
 });
 
 describe('ReminderView completion', () => {
@@ -595,6 +740,30 @@ describe('ReminderView completion', () => {
     expect(store.completedReminders).toHaveLength(0);
     expect(store.upcomingReminders).toHaveLength(1);
     expect(wrapper.text()).not.toContain('Completed Reminders');
+
+    wrapper.unmount();
+  });
+
+  it('completes a recurring reminder and shows the next occurrence', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    const nextDate = addDaysToDateKey(today, 7);
+    const reminder = store.addReminder('Weekly bill', today, 'weekly');
+    await nextTick();
+
+    await wrapper.get('[aria-label="Mark done"]').trigger('click');
+    await nextTick();
+
+    expect(store.reminders).toHaveLength(2);
+    expect(store.completedReminders.map((item) => item.id)).toEqual([reminder.id]);
+    expect(store.upcomingReminders).toHaveLength(1);
+    expect(store.upcomingReminders[0]!.id).not.toBe(reminder.id);
+    expect(store.upcomingReminders[0]!.date).toBe(nextDate);
+    expect(store.upcomingReminders[0]!.recurrence).toBe('weekly');
+    expect(store.upcomingReminders[0]!.notifiedOn).toBeNull();
+    expect(wrapper.text()).toContain('Completed Reminders (1)');
+    expect(wrapper.text()).toContain('Repeats weekly');
+    expect(wrapper.findAll('.reminder-item--added')).toHaveLength(1);
 
     wrapper.unmount();
   });

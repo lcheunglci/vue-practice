@@ -12,6 +12,7 @@ function createReminder(date: string, description: string): Reminder {
     createdAt: new Date().toISOString(),
     completedAt: null,
     notifiedOn: null,
+    recurrence: 'none',
   };
 }
 
@@ -258,6 +259,114 @@ describe('Reminder store', () => {
     expect(store.reminders[0]!.date).toBe('2026-01-16');
   });
 
+  it('stores an optional recurrence and validates recurrence values', () => {
+    createTestPinia();
+    const store = useReminderStore();
+
+    const weekly = store.addReminder('Weekly bill', '2026-01-20', 'weekly');
+    const monthly = store.addReminder('Monthly bill', '2026-01-21', 'monthly');
+    const oneOff = store.addReminder('One-off bill', '2026-01-22');
+
+    expect(weekly.recurrence).toBe('weekly');
+    expect(monthly.recurrence).toBe('monthly');
+    expect(oneOff.recurrence).toBe('none');
+    expect(() =>
+      store.addReminder('Invalid bill', '2026-01-23', 'daily' as unknown as 'weekly'),
+    ).toThrow('Invalid reminder recurrence');
+
+    store.updateReminder(weekly.id, 'Weekly bill updated', '2026-01-20', 'monthly');
+    expect(weekly.recurrence).toBe('monthly');
+    store.updateReminder(weekly.id, 'Weekly bill updated again', '2026-01-20');
+    expect(weekly.recurrence).toBe('monthly');
+    expect(() =>
+      store.updateReminder(
+        weekly.id,
+        'Invalid update',
+        '2026-01-20',
+        'daily' as unknown as 'weekly',
+      ),
+    ).toThrow('Invalid reminder recurrence');
+    expect(weekly.recurrence).toBe('monthly');
+    expect(weekly.description).toBe('Weekly bill updated again');
+  });
+
+  it('duplicates a reminder as a new open copy with reset markers', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const original = store.addReminder('Pay card', '2026-01-16', 'weekly');
+    original.notifiedOn = '2026-01-16';
+    const completedAt = '2026-01-16T12:00:00.000Z';
+    original.completedAt = completedAt;
+
+    const duplicate = store.duplicateReminder(original.id);
+
+    expect(duplicate).toBeTruthy();
+    expect(duplicate!.id).not.toBe(original.id);
+    expect(duplicate!.date).toBe(original.date);
+    expect(duplicate!.description).toBe(original.description);
+    expect(duplicate!.recurrence).toBe('weekly');
+    expect(duplicate!.createdAt).toBeTruthy();
+    expect(duplicate!.completedAt).toBeNull();
+    expect(duplicate!.notifiedOn).toBeNull();
+    expect(original.completedAt).toBe(completedAt);
+    expect(store.reminders).toHaveLength(2);
+    expect(store.reminders.map((item) => item.id)).toEqual([original.id, duplicate!.id]);
+    expect(store.duplicateReminder('missing-id')).toBeNull();
+  });
+
+  it('creates the next open occurrence when completing weekly reminders', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Weekly bill', '2026-01-15', 'weekly');
+    reminder.notifiedOn = '2026-01-15';
+
+    const next = store.completeReminder(reminder.id);
+
+    expect(reminder.completedAt).toBeTruthy();
+    expect(reminder.notifiedOn).toBe('2026-01-15');
+    expect(next).toBeTruthy();
+    expect(next!.id).not.toBe(reminder.id);
+    expect(next!.date).toBe('2026-01-22');
+    expect(next!.description).toBe('Weekly bill');
+    expect(next!.recurrence).toBe('weekly');
+    expect(next!.completedAt).toBeNull();
+    expect(next!.notifiedOn).toBeNull();
+    expect(store.reminders).toHaveLength(2);
+    expect(store.completedReminders).toHaveLength(1);
+    expect(store.upcomingReminders.map((item) => item.id)).toEqual([next!.id]);
+
+    // Completing the already-completed row again does not spawn duplicates.
+    expect(store.completeReminder(reminder.id)).toBeNull();
+    expect(store.reminders).toHaveLength(2);
+    expect(store.completeReminder('missing-id')).toBeNull();
+  });
+
+  it('advances monthly reminders by one calendar month with month-end clamping', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Monthly bill', '2026-01-31', 'monthly');
+    reminder.notifiedOn = '2026-01-31';
+
+    const next = store.completeReminder(reminder.id);
+
+    expect(next).toBeTruthy();
+    expect(next!.date).toBe('2026-02-28');
+    expect(next!.recurrence).toBe('monthly');
+    expect(next!.notifiedOn).toBeNull();
+    expect(next!.completedAt).toBeNull();
+    expect(store.reminders).toHaveLength(2);
+  });
+
+  it('does not create a next occurrence when completing a one-off reminder', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('One-off bill', '2026-01-15');
+
+    expect(store.completeReminder(reminder.id)).toBeNull();
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.completedAt).toBeTruthy();
+  });
+
   it('snoozes future reminders forward from their current due date', () => {
     createTestPinia();
     const store = useReminderStore();
@@ -288,6 +397,29 @@ describe('Reminder store', () => {
       'Late bill',
       'Today bill',
     ]);
+  });
+
+  it('snoozes a reminder to a chosen date and resets its notification marker', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    const reminder = store.addReminder('Pay card', '2026-01-20', 'monthly');
+    reminder.notifiedOn = '2026-01-20';
+    store.completeReminder(reminder.id);
+    const next = store.reminders[1]!;
+    next.notifiedOn = '2026-02-20';
+
+    const snoozed = store.snoozeReminderToDate(next.id, '2026-03-05');
+
+    expect(snoozed).toBe(next);
+    expect(snoozed!.id).toBe(next.id);
+    expect(snoozed!.date).toBe('2026-03-05');
+    expect(snoozed!.notifiedOn).toBeNull();
+    expect(snoozed!.recurrence).toBe('monthly');
+    expect(store.reminders).toHaveLength(2);
+    expect(store.snoozeReminderToDate('missing-id', '2026-03-05')).toBeNull();
+    expect(() => store.snoozeReminderToDate(next.id, 'not-a-date')).toThrow(
+      'Invalid reminder due date',
+    );
   });
 
   it('preserves completion state when snoozing and rejects invalid snooze intervals', () => {
@@ -361,6 +493,7 @@ describe('Reminder store', () => {
       createdAt: '2026-01-15T12:00:00.000Z',
       completedAt: '2026-01-16T12:00:00.000Z',
       notifiedOn: '2026-01-22',
+      recurrence: 'weekly',
     };
     store.replaceReminders([restored]);
 
@@ -480,6 +613,35 @@ describe('Reminder store', () => {
 
     expect(store.reminders[0]!.date).toBe('2026-01-20');
     expect(store.reminders[0]!.completedAt).toBeNull();
+    expect(store.reminders[0]!.recurrence).toBe('none');
+  });
+
+  it('persists and hydrates recurrence schedules', () => {
+    createTestPinia();
+    const store = useReminderStore();
+    store.addReminder('Monthly bill', '2026-01-20', 'monthly');
+    store.$persist();
+
+    const parsed = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) as string);
+    expect(parsed[0].recurrence).toBe('monthly');
+
+    createTestPinia();
+    const hydrated = useReminderStore();
+    expect(hydrated.reminders[0]!.recurrence).toBe('monthly');
+
+    localStorage.setItem(
+      REMINDER_STORAGE_KEY,
+      JSON.stringify([
+        {
+          ...createReminder('2026-01-20', 'Legacy recurring'),
+          recurrence: undefined,
+        },
+        { ...createReminder('2026-01-21', 'Invalid recurring'), recurrence: 'daily' },
+      ]),
+    );
+    createTestPinia();
+    const legacy = useReminderStore();
+    expect(legacy.reminders.map((item) => item.recurrence)).toEqual(['none', 'none']);
   });
 
   it('notifies a due reminder once and records the notified date', () => {

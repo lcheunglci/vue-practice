@@ -1,7 +1,11 @@
-import type { Reminder, Transaction } from '../types';
+import type { Reminder, ReminderRecurrence, Transaction } from '../types';
 import { isValidDateKey, toDateKey } from './date';
 
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isReminderRecurrence(value: unknown): value is ReminderRecurrence {
+  return value === 'none' || value === 'weekly' || value === 'monthly';
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -22,7 +26,7 @@ export function normalizeDate(value: unknown): string | null {
 export function normalizeReminder(value: unknown): Reminder | null {
   if (!isRecord(value)) return null;
 
-  const { id, date, description, createdAt, completedAt, notifiedOn } = value;
+  const { id, date, description, createdAt, completedAt, notifiedOn, recurrence } = value;
   if (typeof id !== 'string' || id.trim() === '') return null;
   if (typeof description !== 'string' || description.trim() === '') return null;
 
@@ -47,6 +51,7 @@ export function normalizeReminder(value: unknown): Reminder | null {
     createdAt: typeof createdAt === 'string' ? createdAt : '',
     completedAt: normalizedCompletedAt,
     notifiedOn: normalizedNotifiedOn,
+    recurrence: isReminderRecurrence(recurrence) ? recurrence : 'none',
   };
 }
 

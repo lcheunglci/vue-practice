@@ -1,21 +1,28 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, onMounted, onBeforeUnmount } from 'vue';
 import { storeToRefs } from 'pinia';
-import type { Reminder } from './types';
+import type { Reminder, ReminderRecurrence } from './types';
 import { useReminderStore } from './stores/reminder';
-import { isValidDateKey, toDateKey } from './lib/date';
+import { addDaysToDateKey, isValidDateKey, toDateKey } from './lib/date';
 
 // State
 const showReminderModal = ref(false);
 const editingReminderId = ref<string | null>(null);
 const selectedDateStr = ref(toDateKey(new Date()));
 const reminderDescription = ref('');
+const reminderRecurrence = ref<ReminderRecurrence>('none');
 const formError = ref('');
 const descriptionError = ref('');
 const dueDateError = ref('');
 const descriptionInput = ref<{ focus: () => void } | null>(null);
 const addReminderButton = ref<{ $el: HTMLElement } | null>(null);
 const highlightedReminderId = ref<string | null>(null);
+const showSnoozeDialog = ref(false);
+const snoozeReminderId = ref<string | null>(null);
+const snoozeDate = ref('');
+const snoozeMinDate = ref(toDateKey(new Date()));
+const snoozeError = ref('');
+const snoozeDateInput = ref<{ focus: () => void } | null>(null);
 const reminderForm = ref<{
   validate: () => Promise<{ valid: boolean }>;
   resetValidation: () => void;
@@ -31,6 +38,17 @@ const snoozeOptions = [
   { label: 'Snooze 1 day', days: 1 },
   { label: 'Snooze 1 week', days: 7 },
 ] as const;
+const recurrenceOptions: Array<{ title: string; value: ReminderRecurrence }> = [
+  { title: 'Does not repeat', value: 'none' },
+  { title: 'Weekly', value: 'weekly' },
+  { title: 'Monthly', value: 'monthly' },
+];
+
+const recurrenceLabel = (recurrence: ReminderRecurrence) => {
+  if (recurrence === 'weekly') return 'Weekly';
+  if (recurrence === 'monthly') return 'Monthly';
+  return '';
+};
 
 const ADDED_HIGHLIGHT_MS = 1500;
 let highlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -90,12 +108,20 @@ const handleDialogOpened = async () => {
   await focusDescriptionInput();
 };
 
+const focusSnoozeDateInput = async () => {
+  await nextTick();
+  if (showSnoozeDialog.value) {
+    snoozeDateInput.value?.focus();
+  }
+};
+
 const openReminderModal = () => {
   editingReminderId.value = null;
   showReminderModal.value = true;
   // Reset form
   selectedDateStr.value = toDateKey(new Date());
   reminderDescription.value = '';
+  reminderRecurrence.value = 'none';
   formError.value = '';
   descriptionError.value = '';
   dueDateError.value = '';
@@ -106,6 +132,7 @@ const openEditReminderModal = (reminder: Reminder) => {
   editingReminderId.value = reminder.id;
   selectedDateStr.value = reminder.date;
   reminderDescription.value = reminder.description;
+  reminderRecurrence.value = reminder.recurrence;
   formError.value = '';
   descriptionError.value = '';
   dueDateError.value = '';
@@ -157,6 +184,7 @@ const saveReminder = () => {
       editingReminderId.value,
       description,
       selectedDateStr.value,
+      reminderRecurrence.value,
     );
     if (!updated) {
       formError.value = 'This reminder is no longer available.';
@@ -164,7 +192,11 @@ const saveReminder = () => {
     }
     highlightReminder(updated.id);
   } else {
-    const reminder = reminderStore.addReminder(description, selectedDateStr.value);
+    const reminder = reminderStore.addReminder(
+      description,
+      selectedDateStr.value,
+      reminderRecurrence.value,
+    );
     highlightReminder(reminder.id);
   }
 
@@ -178,12 +210,64 @@ const snoozeReminder = (id: string, days: number) => {
   }
 };
 
+const openSnoozeDialog = (id: string) => {
+  const reminder = reminderStore.reminders.find((item) => item.id === id);
+  if (!reminder) return;
+
+  const today = toDateKey(new Date());
+  const baseDate = reminder.date < today ? today : reminder.date;
+  snoozeReminderId.value = id;
+  snoozeMinDate.value = today;
+  snoozeDate.value = addDaysToDateKey(baseDate, 1);
+  snoozeError.value = '';
+  showSnoozeDialog.value = true;
+};
+
+const closeSnoozeDialog = () => {
+  showSnoozeDialog.value = false;
+};
+
+const resetSnoozeDialog = () => {
+  snoozeReminderId.value = null;
+  snoozeError.value = '';
+};
+
+const confirmSnoozeToDate = () => {
+  snoozeError.value = '';
+  if (!isValidDateKey(snoozeDate.value)) {
+    snoozeError.value = 'Please select a valid snooze date.';
+    return;
+  }
+
+  const id = snoozeReminderId.value;
+  if (!id) return;
+
+  const reminder = reminderStore.snoozeReminderToDate(id, snoozeDate.value);
+  if (!reminder) {
+    snoozeError.value = 'This reminder is no longer available.';
+    return;
+  }
+
+  highlightReminder(reminder.id);
+  closeSnoozeDialog();
+};
+
+const duplicateReminder = (id: string) => {
+  const duplicate = reminderStore.duplicateReminder(id);
+  if (duplicate) {
+    highlightReminder(duplicate.id);
+  }
+};
+
 const deleteReminder = (id: string) => {
   reminderStore.deleteReminder(id);
 };
 
 const completeReminder = (id: string) => {
-  reminderStore.completeReminder(id);
+  const nextReminder = reminderStore.completeReminder(id);
+  if (nextReminder) {
+    highlightReminder(nextReminder.id);
+  }
 };
 
 const reopenReminder = (id: string) => {
@@ -213,6 +297,8 @@ const handleKeyDown = (e: KeyboardEvent) => {
     openReminderModal();
   } else if (e.key === 'Escape' && showReminderModal.value) {
     closeReminderModal();
+  } else if (e.key === 'Escape' && showSnoozeDialog.value) {
+    closeSnoozeDialog();
   }
 };
 
@@ -301,10 +387,16 @@ onBeforeUnmount(() => {
             <v-list-item-title>{{ reminder.description }}</v-list-item-title>
             <v-list-item-subtitle>
               {{ formatDate(reminder.date) }}
+              <template v-if="reminder.recurrence !== 'none'">
+                · Repeats {{ recurrenceLabel(reminder.recurrence).toLowerCase() }}
+              </template>
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
                 <v-icon aria-hidden="true">$pencil</v-icon>
+              </v-btn>
+              <v-btn icon aria-label="Duplicate reminder" @click="duplicateReminder(reminder.id)">
+                <v-icon aria-hidden="true">$contentCopy</v-icon>
               </v-btn>
               <v-menu>
                 <template #activator="{ props: menuProps }">
@@ -319,6 +411,11 @@ onBeforeUnmount(() => {
                     :title="option.label"
                     role="menuitem"
                     @click="snoozeReminder(reminder.id, option.days)"
+                  />
+                  <v-list-item
+                    title="Snooze to date..."
+                    role="menuitem"
+                    @click="openSnoozeDialog(reminder.id)"
                   />
                 </v-list>
               </v-menu>
@@ -348,10 +445,16 @@ onBeforeUnmount(() => {
             <v-list-item-title>{{ reminder.description }}</v-list-item-title>
             <v-list-item-subtitle>
               {{ formatDate(reminder.date) }}
+              <template v-if="reminder.recurrence !== 'none'">
+                · Repeats {{ recurrenceLabel(reminder.recurrence).toLowerCase() }}
+              </template>
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
                 <v-icon aria-hidden="true">$pencil</v-icon>
+              </v-btn>
+              <v-btn icon aria-label="Duplicate reminder" @click="duplicateReminder(reminder.id)">
+                <v-icon aria-hidden="true">$contentCopy</v-icon>
               </v-btn>
               <v-menu>
                 <template #activator="{ props: menuProps }">
@@ -366,6 +469,11 @@ onBeforeUnmount(() => {
                     :title="option.label"
                     role="menuitem"
                     @click="snoozeReminder(reminder.id, option.days)"
+                  />
+                  <v-list-item
+                    title="Snooze to date..."
+                    role="menuitem"
+                    @click="openSnoozeDialog(reminder.id)"
                   />
                 </v-list>
               </v-menu>
@@ -397,10 +505,16 @@ onBeforeUnmount(() => {
               <template v-if="reminder.completedAt">
                 · Completed {{ formatCompletedAt(reminder.completedAt) }}
               </template>
+              <template v-if="reminder.recurrence !== 'none'">
+                · Repeats {{ recurrenceLabel(reminder.recurrence).toLowerCase() }}
+              </template>
             </v-list-item-subtitle>
             <template #append>
               <v-btn icon aria-label="Edit reminder" @click="openEditReminderModal(reminder)">
                 <v-icon aria-hidden="true">$pencil</v-icon>
+              </v-btn>
+              <v-btn icon aria-label="Duplicate reminder" @click="duplicateReminder(reminder.id)">
+                <v-icon aria-hidden="true">$contentCopy</v-icon>
               </v-btn>
               <v-btn icon aria-label="Reopen reminder" @click="reopenReminder(reminder.id)">
                 <v-icon aria-hidden="true">$undo</v-icon>
@@ -443,8 +557,21 @@ onBeforeUnmount(() => {
               type="date"
               :rules="dueDateRules"
               :error-messages="dueDateError ? [dueDateError] : []"
+              class="mb-3"
               @update:model-value="dueDateError = ''"
             />
+            <label class="d-block mb-1 text-medium-emphasis" for="reminder-recurrence">
+              Repeat
+            </label>
+            <select
+              id="reminder-recurrence"
+              v-model="reminderRecurrence"
+              class="reminder-select mb-3"
+            >
+              <option v-for="option in recurrenceOptions" :key="option.value" :value="option.value">
+                {{ option.title }}
+              </option>
+            </select>
             <v-alert v-if="formError" type="error" variant="tonal" class="mt-3" role="alert">
               {{ formError }}
             </v-alert>
@@ -459,10 +586,58 @@ onBeforeUnmount(() => {
         </v-form>
       </v-card>
     </v-dialog>
+
+    <v-dialog
+      v-model="showSnoozeDialog"
+      max-width="420"
+      @after-enter="focusSnoozeDateInput"
+      @after-leave="resetSnoozeDialog"
+    >
+      <v-card aria-labelledby="snooze-dialog-title">
+        <v-form @submit.prevent="confirmSnoozeToDate">
+          <v-card-title id="snooze-dialog-title" tag="h2" class="text-h5">
+            Snooze Reminder
+          </v-card-title>
+          <v-card-text>
+            <v-text-field
+              ref="snoozeDateInput"
+              v-model="snoozeDate"
+              label="New due date"
+              type="date"
+              :min="snoozeMinDate"
+              :error-messages="snoozeError ? [snoozeError] : []"
+              autofocus
+              @update:model-value="snoozeError = ''"
+            />
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn type="button" variant="text" @click="closeSnoozeDialog">Cancel</v-btn>
+            <v-btn type="submit" color="primary">Snooze</v-btn>
+          </v-card-actions>
+        </v-form>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
 <style scoped>
+.reminder-select {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 12px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 4px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+}
+
+.reminder-select:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
 .reminder-item {
   border: 2px solid transparent;
   border-radius: 8px;

@@ -9,6 +9,7 @@ const reminder: Reminder = {
   createdAt: '2026-01-15T12:00:00.000Z',
   completedAt: null,
   notifiedOn: null,
+  recurrence: 'monthly',
 };
 
 const transaction: Transaction = {
@@ -66,8 +67,28 @@ describe('Backup format', () => {
         createdAt: '',
         completedAt: null,
         notifiedOn: null,
+        recurrence: 'none',
       },
     ]);
+  });
+
+  it('normalizes missing or invalid recurrence values to none', () => {
+    const result = parseBackup(
+      JSON.stringify({
+        version: BACKUP_VERSION,
+        reminders: [
+          {
+            ...reminder,
+            id: 'invalid-recurrence',
+            recurrence: 'daily',
+          },
+        ],
+        transactions: [],
+      }),
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(result.backup?.reminders[0]!.recurrence).toBe('none');
   });
 
   it('rejects empty or malformed JSON', () => {
