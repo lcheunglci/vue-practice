@@ -211,14 +211,88 @@ describe('BudgetView', () => {
     wrapper.unmount();
   });
 
-  it('loads sample data only when requested', async () => {
+  it('loads sample data immediately when the statement is empty', async () => {
     const { wrapper, store } = mountView();
 
     await findButton(wrapper, 'Load sample data').trigger('click');
+    await nextTick();
 
     expect(store.transactions.length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain('Load sample data?');
     expect(wrapper.text()).not.toContain('No statement loaded');
     expect(wrapper.text()).toContain('Spending Breakdown by Date');
+    expect(wrapper.text()).toContain(`Loaded ${store.transactions.length} sample transactions.`);
+
+    wrapper.unmount();
+  });
+
+  it('requires confirmation before loading sample data over a non-empty statement and cancels safely', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    await nextTick();
+    findField(wrapper, 'Search descriptions').vm.$emit('update:modelValue', 'existing');
+    await nextTick();
+    expect(store.hasActiveFilters).toBe(true);
+
+    await findButton(wrapper, 'Load sample data').trigger('click');
+    await nextTick();
+
+    expect(store.transactions.map((row) => row.description)).toEqual(['Existing']);
+    expect(document.body.textContent).toContain('Load sample data?');
+    expect(document.body.textContent).toContain(
+      'This replaces 1 existing transaction with sample data. This cannot be undone.',
+    );
+
+    const cancelButton = await vi.waitFor(() => {
+      const button = Array.from(document.body.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Cancel',
+      );
+      expect(button).toBeTruthy();
+      return button as HTMLButtonElement;
+    });
+    cancelButton.click();
+    await nextTick();
+
+    expect(store.transactions.map((row) => row.description)).toEqual(['Existing']);
+    expect(store.hasActiveFilters).toBe(true);
+    expect(wrapper.text()).not.toContain('Loaded ');
+
+    wrapper.unmount();
+  });
+
+  it('loads sample data after confirmation and resets filters and status', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');
+    await nextTick();
+    findField(wrapper, 'Search descriptions').vm.$emit('update:modelValue', 'existing');
+    await nextTick();
+    await selectFile(wrapper, new File(['not csv'], 'notes.txt', { type: 'text/plain' }));
+    expect(wrapper.text()).toContain('"notes.txt" is not a CSV file.');
+    expect(store.hasActiveFilters).toBe(true);
+
+    await findButton(wrapper, 'Load sample data').trigger('click');
+    await nextTick();
+
+    const confirmButton = await vi.waitFor(() => {
+      const button = Array.from(document.body.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Load sample',
+      );
+      expect(button).toBeTruthy();
+      return button as HTMLButtonElement;
+    });
+    confirmButton.click();
+    await nextTick();
+
+    expect(store.transactions.length).toBeGreaterThan(1);
+    expect(store.transactions.some((row) => row.description === 'Existing')).toBe(false);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(wrapper.text()).not.toContain('"notes.txt" is not a CSV file.');
+    expect(wrapper.text()).toContain(
+      `Loaded ${store.transactions.length} sample transactions, replacing the previous statement.`,
+    );
+    expect(wrapper.text()).toContain(
+      `Showing ${store.transactions.length} of ${store.transactions.length} transactions`,
+    );
 
     wrapper.unmount();
   });

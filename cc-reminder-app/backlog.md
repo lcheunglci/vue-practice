@@ -11,24 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Confirm before Load sample data replaces a statement
-
-**Why:** CSV replace and Clear statement require confirmation, but loading sample data replaces an existing statement immediately and silently discards it.
-
-**Scope:**
-
-- Prompt for confirmation when **Load sample data** would replace a non-empty statement.
-- Reuse the existing confirmation dialog pattern, keeping sample loading immediate when the statement is empty.
-- Show clear success feedback and keep existing filter/status resets.
-- Add tests for empty and non-empty statements, cancel, and confirm flows.
-
-**Files:** `src/budget-view.vue`, `src/__tests__/budget-view.spec.ts`.
-
-**Done when:** existing transactions cannot be overwritten by sample data without explicit confirmation.
-
----
-
-## 2. Add undo or confirmation for reminder deletion
+## 1. Add undo or confirmation for reminder deletion
 
 **Why:** Deleting a reminder is immediate and permanent, so an accidental click loses the reminder without recovery.
 
@@ -44,7 +27,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Improve CSV import compatibility and duplicate detection
+## 2. Improve CSV import compatibility and duplicate detection
 
 **Why:** The CSV parser currently expects fixed positional columns, strict `YYYY-MM-DD` dates, and numeric amounts. Real bank exports often use different headers, date formats, debit/credit columns, or duplicate rows.
 
@@ -62,7 +45,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Harden persisted-state recovery
+## 3. Harden persisted-state recovery
 
 **Why:** The custom `localStorage` deserializers call `JSON.parse` directly, so corrupted or partial stored JSON could throw during hydration. Storage can also be unavailable or full in some browser contexts.
 
@@ -79,7 +62,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Align lint/formatting configuration and CI checks
+## 4. Align lint/formatting configuration and CI checks
 
 **Why:** CI runs `npx eslint .` and `format:check` but does not run oxlint, `npm run lint` modifies files, and `.prettierrc` / `.prettierrc.json` contain conflicting settings (with `.prettierrc` currently taking precedence).
 
@@ -96,7 +79,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Add end-to-end smoke tests
+## 5. Add end-to-end smoke tests
 
 **Why:** Unit and component tests cover most logic, but there are no real-browser tests for tab navigation, dialogs, CSV upload/download, backup restore, or lazy chunk loading.
 
@@ -113,7 +96,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Add transaction table sorting and large-statement handling
+## 6. Add transaction table sorting and large-statement handling
 
 **Why:** The breakdown table always follows CSV order, and large statements render every row at once, which can become difficult to review or slow to render.
 
@@ -130,7 +113,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Make currency configurable
+## 7. Make currency configurable
 
 **Why:** `formatCurrency` is locale-aware but hard-codes USD, which limits use for non-US statements.
 
@@ -147,7 +130,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 9. Allow exporting the filtered CSV view
+## 8. Allow exporting the filtered CSV view
 
 **Why:** **Download CSV** always exports the full statement, which keeps exports complete, but users may also want a file containing only the rows matching their active filters.
 
@@ -168,6 +151,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- Loading sample data now asks for confirmation before replacing a non-empty statement, stays immediate when the statement is empty, shows a success status with the loaded transaction count, and resets filters, parse warnings, and transient errors.
 - Added recurring reminders (weekly or monthly), a Duplicate action for one-off copies, and a custom snooze date dialog. Completing a recurring reminder creates the next open occurrence one calendar period after its due date with a new ID and reset notification marker (month-end dates clamp to the last day of the target month). Older persisted reminders and version 1 backups normalize missing or invalid recurrence fields to `none`, and new exports include the field.
 - Added edit and delete actions for individual budget transactions in the Spending Breakdown table. Editing reuses the shared transaction dialog with validation, preserves row order, resets filters so the edited row stays visible, and updates derived totals; deletion requires confirmation and removes only the selected row. Transactions are matched by their in-memory reference so CSV exports and version 1 backups stay compatible.
 - Refreshed `README.md` and `AGENT.MD` to cover the current features, architecture, scripts, data storage keys, CSV/backup formats, browser support, accessibility conventions, and CI/formatting/test expectations.

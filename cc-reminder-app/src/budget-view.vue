@@ -35,6 +35,7 @@ interface ImportPreview {
 const PREVIEW_ROW_LIMIT = 5;
 
 const showClearDialog = ref(false);
+const showLoadSampleDialog = ref(false);
 const isImporting = ref(false);
 const importError = ref('');
 const importStatus = ref('');
@@ -181,11 +182,31 @@ const cancelImportPreview = () => {
   showReplaceImportDialog.value = false;
 };
 
-const loadSampleData = () => {
+const applySampleData = () => {
+  const replacing = csvData.value.length > 0;
   importError.value = '';
-  importStatus.value = '';
   cancelImportPreview();
   budgetStore.loadFromText(sampleData);
+
+  const count = csvData.value.length;
+  const sampleLabel = `Loaded ${count} sample transaction${count === 1 ? '' : 's'}`;
+  importStatus.value = replacing
+    ? `${sampleLabel}, replacing the previous statement.`
+    : `${sampleLabel}.`;
+  showLoadSampleDialog.value = false;
+};
+
+const loadSampleData = () => {
+  // Replacing a non-empty statement discards data, so require confirmation.
+  if (csvData.value.length > 0) {
+    showLoadSampleDialog.value = true;
+    return;
+  }
+  applySampleData();
+};
+
+const cancelLoadSampleData = () => {
+  showLoadSampleDialog.value = false;
 };
 
 const loadCSVFile = (file: File) => {
@@ -898,6 +919,25 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           <v-spacer />
           <v-btn variant="text" @click="cancelDeleteTransaction">Cancel</v-btn>
           <v-btn color="error" @click="confirmDeleteTransaction">Delete</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="showLoadSampleDialog" max-width="460">
+      <v-card aria-labelledby="load-sample-dialog-title">
+        <v-card-title id="load-sample-dialog-title" tag="h2" class="text-h5">
+          Load sample data?
+        </v-card-title>
+        <v-card-text>
+          This replaces {{ csvData.length }} existing transaction{{
+            csvData.length === 1 ? '' : 's'
+          }}
+          with sample data. This cannot be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="cancelLoadSampleData">Cancel</v-btn>
+          <v-btn color="error" @click="applySampleData">Load sample</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

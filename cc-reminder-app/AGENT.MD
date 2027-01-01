@@ -143,6 +143,7 @@ Other relevant files:
   - `importParsed(result, 'append' | 'replace')` commits valid rows and replaces `csvErrors` with the import's parse warnings. `loadFromText` is the replace path used by sample data.
   - The view previews the first 5 valid rows, valid/invalid counts, and all parse issues. **Append** keeps existing rows; **Replace** swaps the statement and requires a confirmation dialog when the current statement is non-empty. Imports with zero valid rows are disabled.
   - File-level checks reject non-`.csv` names and files over 5 MB. FileReader `error`/`abort` messages stay in `importError`, separate from parse warnings in `csvErrors`.
+- Loading sample data replaces the statement through `loadFromText`, shows a success status with the loaded count, and resets filters, parse warnings, and transient errors. When the current statement is non-empty, the view opens the `Load sample data?` confirmation dialog first; when it is empty, loading is immediate.
 - `downloadCSV` exports the complete `csvData` (ignoring active filters) as `budget.csv` with header `Date,Description,Amount,Category`, LF newlines, and Papa Parse quoting. The output round-trips through `parseCSV`.
 - Clearing the statement requires confirmation and resets data, warnings, filters, and status messages.
 

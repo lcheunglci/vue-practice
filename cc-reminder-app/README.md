@@ -17,7 +17,7 @@ A Vue 3 + TypeScript + Vite web app for tracking credit-card bill reminders and 
 
 ### Budget
 
-- Starts empty with options to **Load sample data**, add a transaction manually, or upload a CSV statement.
+- Starts empty with options to **Load sample data**, add a transaction manually, or upload a CSV statement. Loading sample data replaces a non-empty statement only after confirmation, resets filters and transient messages, and shows how many sample transactions were loaded.
 - **Manual transactions**: description, amount, date, and optional category. Blank categories display and aggregate as `Uncategorized`. `Enter` submits the dialog from its fields, and filters reset so the new transaction is visible.
 - **Edit and delete individual rows**: every row in the Spending Breakdown table has Edit and Delete actions. Editing reuses the transaction dialog with the same validation, preserves row order, updates totals, and resets filters so the edited row stays visible. Deleting asks for confirmation in a dialog that identifies the transaction and removes only that row. Because transactions are matched by their current in-memory reference, CSV export and version 1 backups keep their existing shape.
 - **CSV upload**: `.csv` files up to 5 MB are read in the browser. The import preview shows valid/invalid counts, the first 5 valid rows, and every parse issue with its line number. You can append valid rows to the current statement or replace it; replacing a non-empty statement requires confirmation. Imports with zero valid rows cannot be committed.
