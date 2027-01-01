@@ -7,7 +7,7 @@ A Vue 3 + TypeScript + Vite web app for tracking credit-card bill reminders and 
 ### Reminders
 
 - **Upcoming**, **Overdue**, and **Completed** reminder lists. Upcoming covers open reminders due today through the next 7 days; overdue covers open reminders before today. Completed reminders are shown newest-first.
-- Add, edit, duplicate, delete, complete/reopen, and snooze reminders. Editing preserves a reminder's identity, creation time, and completion state.
+- Add, edit, duplicate, delete, complete/reopen, and snooze reminders. Editing preserves a reminder's identity, creation time, and completion state. Deleting opens a confirmation dialog identifying the reminder; cancelling keeps it and returns focus to the delete button.
 - Optional recurrence repeats a reminder weekly or monthly. Completing a recurring reminder keeps the completed occurrence in history and creates one new open occurrence due exactly one calendar period after the original due date (month-end dates clamp to the last day of a shorter month), with a new ID and reset completion/notification markers. Duplicating creates a new open copy for the same due date with completion and notification markers cleared.
 - Snooze options move a reminder forward by 1 day or 1 week, or to a custom date chosen in a dialog (defaulting to one day after today or the existing due date, whichever is later). Overdue reminders snooze from today; future reminders snooze from their due date. Snoozing resets the notification marker.
 - Inline form validation with a required description and valid due date. The due date defaults to today in the local calendar.

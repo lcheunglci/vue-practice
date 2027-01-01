@@ -58,6 +58,12 @@ async function waitForDialogToClose(wrapper: VueWrapper) {
   });
 }
 
+async function waitForDeleteDialogToClose(wrapper: VueWrapper) {
+  await vi.waitFor(() => {
+    expect(wrapper.findAllComponents({ name: 'VDialog' })[2]!.props('modelValue')).toBe(false);
+  });
+}
+
 async function openEditDialog(wrapper: VueWrapper) {
   await wrapper.get('[aria-label="Edit reminder"]').trigger('click');
   await vi.waitFor(() => {
@@ -422,15 +428,89 @@ describe('ReminderView form flows', () => {
     wrapper.unmount();
   });
 
-  it('deletes a reminder', async () => {
+  it('deletes a reminder after confirmation', async () => {
     const { wrapper, store } = mountView();
     store.addReminder('Pay card', toDateKey(new Date()));
     await nextTick();
 
     await wrapper.get('[aria-label="Delete"]').trigger('click');
+    await nextTick();
+
+    expect(store.reminders).toHaveLength(1);
+    expect(document.body.textContent).toContain('Delete reminder?');
+    expect(document.body.textContent).toContain('This removes "Pay card"');
+    expect(document.body.textContent).toContain('This cannot be undone.');
+
+    getDialogButton('Delete').click();
+    await nextTick();
+    await waitForDeleteDialogToClose(wrapper);
 
     expect(store.reminders).toHaveLength(0);
     expect(wrapper.text()).toContain('No upcoming reminders');
+
+    wrapper.unmount();
+  });
+
+  it('cancels reminder deletion and returns focus to the delete button', async () => {
+    const { wrapper, store } = mountView();
+    const reminder = store.addReminder('Pay card', toDateKey(new Date()));
+    await nextTick();
+    const deleteButton = wrapper.get('[aria-label="Delete"]');
+    (deleteButton.element as HTMLElement).focus();
+
+    await deleteButton.trigger('click');
+    await nextTick();
+
+    expect(document.body.textContent).toContain('Delete reminder?');
+    expect(store.reminders).toHaveLength(1);
+
+    getDialogButton('Cancel').click();
+    await nextTick();
+    await waitForDeleteDialogToClose(wrapper);
+
+    expect(store.reminders).toHaveLength(1);
+    expect(store.reminders[0]!.id).toBe(reminder.id);
+    expect(wrapper.text()).toContain('Pay card');
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(deleteButton.element);
+    });
+
+    wrapper.unmount();
+  });
+
+  it('deletes reminders from overdue and completed lists after confirmation', async () => {
+    const { wrapper, store } = mountView();
+    const today = toDateKey(new Date());
+    store.addReminder('Late bill', addDaysToDateKey(today, -3));
+    const completed = store.addReminder('Done bill', today);
+    store.completeReminder(completed.id);
+    await nextTick();
+
+    expect(store.overdueReminders).toHaveLength(1);
+    expect(store.completedReminders).toHaveLength(1);
+    const deleteButtons = wrapper.findAll('[aria-label="Delete"]');
+    expect(deleteButtons).toHaveLength(2);
+
+    await deleteButtons[0]!.trigger('click');
+    await nextTick();
+    expect(document.body.textContent).toContain('This removes "Late bill"');
+    getDialogButton('Delete').click();
+    await nextTick();
+    await waitForDeleteDialogToClose(wrapper);
+
+    expect(store.overdueReminders).toHaveLength(0);
+    expect(store.completedReminders).toHaveLength(1);
+    expect(wrapper.text()).toContain('No overdue reminders');
+
+    await wrapper.get('[aria-label="Delete"]').trigger('click');
+    await nextTick();
+    expect(document.body.textContent).toContain('This removes "Done bill"');
+    getDialogButton('Delete').click();
+    await nextTick();
+    await waitForDeleteDialogToClose(wrapper);
+
+    expect(store.completedReminders).toHaveLength(0);
+    expect(wrapper.text()).not.toContain('Completed Reminders');
 
     wrapper.unmount();
   });

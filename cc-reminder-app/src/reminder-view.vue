@@ -23,6 +23,9 @@ const snoozeDate = ref('');
 const snoozeMinDate = ref(toDateKey(new Date()));
 const snoozeError = ref('');
 const snoozeDateInput = ref<{ focus: () => void } | null>(null);
+const showDeleteDialog = ref(false);
+const deletingReminder = ref<Reminder | null>(null);
+let deleteTrigger: HTMLElement | null = null;
 const reminderForm = ref<{
   validate: () => Promise<{ valid: boolean }>;
   resetValidation: () => void;
@@ -259,8 +262,37 @@ const duplicateReminder = (id: string) => {
   }
 };
 
-const deleteReminder = (id: string) => {
-  reminderStore.deleteReminder(id);
+const openDeleteDialog = (reminder: Reminder, event?: MouseEvent) => {
+  if (event?.currentTarget instanceof HTMLElement) {
+    deleteTrigger = event.currentTarget;
+  }
+  deletingReminder.value = reminder;
+  showDeleteDialog.value = true;
+};
+
+const cancelDeleteReminder = () => {
+  showDeleteDialog.value = false;
+};
+
+const confirmDeleteReminder = () => {
+  const reminder = deletingReminder.value;
+  if (!reminder) return;
+
+  reminderStore.deleteReminder(reminder.id);
+  showDeleteDialog.value = false;
+};
+
+const handleDeleteDialogClosed = () => {
+  deletingReminder.value = null;
+  const trigger = deleteTrigger;
+  deleteTrigger = null;
+  void nextTick(() => {
+    if (trigger?.isConnected) {
+      trigger.focus();
+    } else {
+      void focusAddReminderButton();
+    }
+  });
 };
 
 const completeReminder = (id: string) => {
@@ -299,6 +331,8 @@ const handleKeyDown = (e: KeyboardEvent) => {
     closeReminderModal();
   } else if (e.key === 'Escape' && showSnoozeDialog.value) {
     closeSnoozeDialog();
+  } else if (e.key === 'Escape' && showDeleteDialog.value) {
+    cancelDeleteReminder();
   }
 };
 
@@ -422,7 +456,7 @@ onBeforeUnmount(() => {
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
                 <v-icon aria-hidden="true">$check</v-icon>
               </v-btn>
-              <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
+              <v-btn icon aria-label="Delete" @click="openDeleteDialog(reminder, $event)">
                 <v-icon aria-hidden="true">$delete</v-icon>
               </v-btn>
             </template>
@@ -480,7 +514,7 @@ onBeforeUnmount(() => {
               <v-btn icon aria-label="Mark done" @click="completeReminder(reminder.id)">
                 <v-icon aria-hidden="true">$check</v-icon>
               </v-btn>
-              <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
+              <v-btn icon aria-label="Delete" @click="openDeleteDialog(reminder, $event)">
                 <v-icon aria-hidden="true">$delete</v-icon>
               </v-btn>
             </template>
@@ -519,7 +553,7 @@ onBeforeUnmount(() => {
               <v-btn icon aria-label="Reopen reminder" @click="reopenReminder(reminder.id)">
                 <v-icon aria-hidden="true">$undo</v-icon>
               </v-btn>
-              <v-btn icon aria-label="Delete" @click="deleteReminder(reminder.id)">
+              <v-btn icon aria-label="Delete" @click="openDeleteDialog(reminder, $event)">
                 <v-icon aria-hidden="true">$delete</v-icon>
               </v-btn>
             </template>
@@ -616,6 +650,25 @@ onBeforeUnmount(() => {
             <v-btn type="submit" color="primary">Snooze</v-btn>
           </v-card-actions>
         </v-form>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="showDeleteDialog" max-width="460" @after-leave="handleDeleteDialogClosed">
+      <v-card aria-labelledby="delete-reminder-dialog-title">
+        <v-card-title id="delete-reminder-dialog-title" tag="h2" class="text-h5">
+          Delete reminder?
+        </v-card-title>
+        <v-card-text>
+          <template v-if="deletingReminder">
+            This removes "{{ deletingReminder.description }}" (due
+            {{ formatDate(deletingReminder.date) }}) from your reminders. This cannot be undone.
+          </template>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="cancelDeleteReminder">Cancel</v-btn>
+          <v-btn color="error" @click="confirmDeleteReminder">Delete</v-btn>
+        </v-card-actions>
       </v-card>
     </v-dialog>
   </v-container>
