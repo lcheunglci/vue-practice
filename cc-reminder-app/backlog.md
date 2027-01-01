@@ -131,6 +131,25 @@ For every item, the baseline expectation is:
 
 ---
 
+## 8. Add bulk action mode for reminders
+
+**Why:** Managing repeating bills one reminder at a time is slow. Users need a way to select several reminders and delete, complete, snooze, or duplicate them together.
+
+**Scope:**
+
+- Add an opt-in bulk action mode that shows checkboxes on upcoming, overdue, and completed reminder lists, with select-all/clear-selection controls and a visible selected count.
+- Support bulk **Delete**, **Done**, **Snooze** (1 day, 1 week, and custom date), and **Duplicate** actions for all selected reminders.
+- Apply actions only to valid selections: completing recurring reminders must still create their next occurrences, and actions that do not apply to completed reminders (such as Done or Snooze) should be disabled or skipped with clear feedback.
+- Preserve confirmation for destructive bulk deletion, showing how many reminders will be removed, and provide accessible labels, focus handling, and live-region feedback for results.
+- Keep existing single-reminder actions and keyboard behavior unchanged when bulk mode is off; exit or update selection state appropriately after actions.
+- Add tests for selection/select-all, each bulk action (including recurring reminders and mixed open/completed selections), bulk delete cancel/confirm, and persisted results.
+
+**Files:** `src/reminder-view.vue`, `src/stores/reminder.ts`, `src/__tests__/reminder-view.spec.ts`, `src/__tests__/reminder.spec.ts`, `README.md`, `AGENT.MD`.
+
+**Done when:** multiple selected reminders can be safely deleted, completed, snoozed, or duplicated in one action.
+
+---
+
 ## Completed (for reference)
 
 These were discussed earlier and are already implemented:
