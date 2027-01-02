@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { addDaysToDateKey, addMonthsToDateKey, isValidDateKey, toDateKey } from '../lib/date';
+import {
+  addDaysToDateKey,
+  addMonthsToDateKey,
+  isValidDateKey,
+  parseDateText,
+  toDateKey,
+} from '../lib/date';
 
 describe('toDateKey', () => {
   it('uses the local calendar date rather than the UTC date', () => {
@@ -24,6 +30,33 @@ describe('isValidDateKey', () => {
     expect(isValidDateKey('2026-1-5')).toBe(false);
     expect(isValidDateKey('not-a-date')).toBe(false);
     expect(isValidDateKey(20260115)).toBe(false);
+  });
+});
+
+describe('parseDateText', () => {
+  it('normalizes common numeric bank date formats to YYYY-MM-DD', () => {
+    expect(parseDateText('2026-01-15')).toBe('2026-01-15');
+    expect(parseDateText('2026/1/5')).toBe('2026-01-05');
+    expect(parseDateText('2026.02.03')).toBe('2026-02-03');
+    expect(parseDateText('20260207')).toBe('2026-02-07');
+    expect(parseDateText('1/5/2026')).toBe('2026-01-05');
+    expect(parseDateText('01/15/2026')).toBe('2026-01-15');
+    expect(parseDateText('25/12/2026')).toBe('2026-12-25');
+    expect(parseDateText('3/4/26')).toBe('2026-03-04');
+  });
+
+  it('supports month-name formats with commas and hyphens', () => {
+    expect(parseDateText('Jan 5, 2026')).toBe('2026-01-05');
+    expect(parseDateText('September 15 2026')).toBe('2026-09-15');
+    expect(parseDateText('5 Jan 2026')).toBe('2026-01-05');
+    expect(parseDateText('06-Jan-2026')).toBe('2026-01-06');
+  });
+
+  it('rejects invalid and impossible dates', () => {
+    expect(parseDateText('02/31/2026')).toBeNull();
+    expect(parseDateText('2025-02-29')).toBeNull();
+    expect(parseDateText('not-a-date')).toBeNull();
+    expect(parseDateText('')).toBeNull();
   });
 });
 

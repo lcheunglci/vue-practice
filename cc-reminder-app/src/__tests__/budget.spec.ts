@@ -189,6 +189,87 @@ not-a-date,Broken,10.00,Other
     expect(errors[1]).toContain('Line 4: Invalid amount');
     expect(errors[2]).toContain('Line 5: Invalid date');
   });
+
+  it('maps reordered header aliases to the standard transaction fields', () => {
+    const { data, errors, warnings } = parseCSV(`Posted Date,Merchant,Category,Amount,Memo
+01/15/2026,Coffee Shop,Food,4.50,Morning latte`);
+
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(data).toEqual([
+      { date: '2026-01-15', description: 'Coffee Shop', amount: 4.5, category: 'Food' },
+    ]);
+  });
+
+  it('supports separate debit and credit columns', () => {
+    const { data, errors } = parseCSV(`Transaction Date,Description,Debit,Credit,Category
+2026-01-01,Groceries,150.50,,Food
+2026-01-02,Refund,,20.00,Income
+2026-01-03,Zero,0.00,0.00,Other
+2026-01-04,Both,5.00,5.00,Other
+2026-01-05,Blank,,,Other`);
+
+    expect(data).toEqual([
+      { date: '2026-01-01', description: 'Groceries', amount: 150.5, category: 'Food' },
+      { date: '2026-01-02', description: 'Refund', amount: -20, category: 'Income' },
+      { date: '2026-01-03', description: 'Zero', amount: 0, category: 'Other' },
+    ]);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain('Line 5: Invalid amount');
+    expect(errors[1]).toContain('Line 6: Invalid amount');
+  });
+
+  it('normalizes common bank date formats while rejecting impossible dates', () => {
+    const { data, errors } = parseCSV(`Date,Description,Amount,Category
+1/5/2026,Slash date,1.00,Food
+2026/02/03,Year first slash,2.00,Food
+25/12/2026,Day first,3.00,Food
+"Jan 6, 2026",Month name,4.00,Food
+06-Jan-2026,Hyphen month,5.00,Food
+20260207,Compact,6.00,Food
+02/30/2026,Impossible,7.00,Food`);
+
+    expect(data.map((row) => row.date)).toEqual([
+      '2026-01-05',
+      '2026-02-03',
+      '2026-12-25',
+      '2026-01-06',
+      '2026-01-06',
+      '2026-02-07',
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('Line 8: Invalid date');
+  });
+
+  it('warns about likely duplicate rows within the file without dropping them', () => {
+    const { data, errors, warnings } = parseCSV(`Date,Description,Amount,Category
+2026-01-01,Coffee,4.50,Food
+2026-01-01,  coffee  ,4.50,Dining
+2026-01-01,Coffee,5.50,Food
+2026-01-02,Lunch,10.00,Food`);
+
+    expect(errors).toEqual([]);
+    expect(data).toHaveLength(4);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Line 3: Possible duplicate of line 2');
+  });
+
+  it('warns about likely duplicates against existing statement transactions', () => {
+    const existingTransactions = [
+      { date: '2026-01-01', description: 'Coffee', amount: 4.5, category: 'Food' },
+    ];
+    const { errors, warnings } = parseCSV(
+      `Date,Description,Amount,Category
+2026-01-01,Coffee,4.50,Food
+2026-01-02,Lunch,10.00,Food`,
+      { existingTransactions },
+    );
+
+    expect(errors).toEqual([]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Line 2: Possible duplicate of an existing transaction');
+    expect(warnings[0]).toContain('Coffee');
+  });
 });
 
 describe('summarizeErrors', () => {

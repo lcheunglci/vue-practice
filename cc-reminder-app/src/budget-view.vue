@@ -30,6 +30,7 @@ interface ImportPreview {
   fileName: string;
   data: Transaction[];
   errors: string[];
+  warnings: string[];
 }
 
 const PREVIEW_ROW_LIMIT = 5;
@@ -62,6 +63,12 @@ const previewErrorSummary = computed(() => {
   return count === 1
     ? '1 row was skipped during parsing'
     : `${count} rows were skipped during parsing`;
+});
+const previewDuplicateSummary = computed(() => {
+  const count = importPreview.value?.warnings.length ?? 0;
+  return count === 1
+    ? '1 possible duplicate transaction found'
+    : `${count} possible duplicate transactions found`;
 });
 
 const showTransactionDialog = ref(false);
@@ -231,10 +238,12 @@ const loadCSVFile = (file: File) => {
   const reader = new FileReader();
 
   reader.onload = (event) => {
-    const { data, errors } = parseCSV(String(event.target?.result ?? ''));
+    const { data, errors, warnings } = parseCSV(String(event.target?.result ?? ''), {
+      existingTransactions: csvData.value,
+    });
     isImporting.value = false;
     resetFileInput();
-    importPreview.value = { fileName: file.name, data, errors };
+    importPreview.value = { fileName: file.name, data, errors, warnings };
   };
 
   reader.onerror = () => {
@@ -299,7 +308,10 @@ const commitImportPreview = (mode: CsvImportMode) => {
   const preview = importPreview.value;
   if (!preview || preview.data.length === 0) return;
 
-  budgetStore.importParsed({ data: preview.data, errors: preview.errors }, mode);
+  budgetStore.importParsed(
+    { data: preview.data, errors: preview.errors, warnings: preview.warnings },
+    mode,
+  );
   importStatus.value = buildImportStatus(preview, mode);
   importError.value = '';
   importPreview.value = null;
@@ -701,6 +713,21 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
                 <li v-for="issue in importPreview.errors" :key="issue">{{ issue }}</li>
               </ul>
             </v-alert>
+            <v-alert
+              v-if="importPreview.warnings.length > 0"
+              type="warning"
+              variant="tonal"
+              class="mb-3"
+              role="status"
+              aria-live="polite"
+            >
+              <div class="font-weight-medium">{{ previewDuplicateSummary }}</div>
+              <ul class="mt-2">
+                <li v-for="(warning, index) in importPreview.warnings" :key="index">
+                  {{ warning }}
+                </li>
+              </ul>
+            </v-alert>
             <template v-if="importPreview.data.length > 0">
               <v-table density="compact">
                 <thead>
@@ -747,7 +774,8 @@ const handleTransactionDialogKeyDown = (event: KeyboardEvent) => {
           </v-card-text>
         </v-card>
         <p class="text-body-2 text-medium-emphasis mt-2">
-          Expected format: Date, Description, Amount, Category. Maximum size 5 MB.
+          Expected columns: Date, Description, Amount, Category, or common bank headers with
+          Debit/Credit columns. Common date formats are accepted. Maximum size 5 MB.
         </p>
       </v-card-text>
     </v-card>

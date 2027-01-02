@@ -566,6 +566,74 @@ not-a-date,Broken,5.00,Food
     wrapper.unmount();
   });
 
+  it('previews and imports header aliases, bank dates, and debit/credit columns', async () => {
+    const { wrapper, store } = mountView();
+    const file = new File(['Transaction Date,Description,Debit,Credit,Category'], 'bank.csv', {
+      type: 'text/csv',
+    });
+
+    await selectFile(wrapper, file);
+    getReader().finishLoad(`Transaction Date,Description,Debit,Credit,Category
+01/15/2026,Coffee,4.50,,Food
+01/16/2026,Refund,,10.00,Income`);
+    await nextTick();
+
+    expect(wrapper.text()).toContain('Import preview: bank.csv');
+    expect(wrapper.text()).toContain('2 valid rows');
+    expect(wrapper.findAll('tbody tr')[0]!.text()).toContain('2026-01-15');
+    expect(wrapper.findAll('tbody tr')[0]!.text()).toContain(formatCurrency(4.5));
+    expect(wrapper.findAll('tbody tr')[1]!.text()).toContain('2026-01-16');
+    expect(wrapper.findAll('tbody tr')[1]!.text()).toContain(formatCurrency(-10));
+    expect(store.transactions).toHaveLength(0);
+
+    await findButton(wrapper, 'Append to statement').trigger('click');
+    await nextTick();
+
+    expect(store.transactions).toEqual([
+      { date: '2026-01-15', description: 'Coffee', amount: 4.5, category: 'Food' },
+      { date: '2026-01-16', description: 'Refund', amount: -10, category: 'Income' },
+    ]);
+    expect(wrapper.text()).not.toContain('Import preview');
+    expect(wrapper.text()).toContain('Imported 2 transactions from "bank.csv" into the statement.');
+
+    wrapper.unmount();
+  });
+
+  it('warns about likely duplicate transactions before committing an import', async () => {
+    const { wrapper, store } = mountView();
+    store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Coffee,4.50,Food');
+    await nextTick();
+    const file = new File(['Date,Description,Amount,Category'], 'duplicates.csv', {
+      type: 'text/csv',
+    });
+
+    await selectFile(wrapper, file);
+    getReader().finishLoad(`Date,Description,Amount,Category
+2026-01-01,Coffee,4.50,Food
+2026-01-02,Lunch,10.00,Food
+2026-01-02,lunch,10.00,Food`);
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(1);
+    expect(wrapper.text()).toContain('Import preview: duplicates.csv');
+    expect(wrapper.text()).toContain('2 possible duplicate transactions found');
+    expect(wrapper.text()).toContain(
+      'Line 2: Possible duplicate of an existing transaction (2026-01-01, "Coffee", 4.5)',
+    );
+    expect(wrapper.text()).toContain(
+      'Line 4: Possible duplicate of line 3 in this file (2026-01-02, "lunch", 10)',
+    );
+    expect(findButton(wrapper, 'Append to statement').attributes('disabled')).toBeUndefined();
+
+    await findButton(wrapper, 'Append to statement').trigger('click');
+    await nextTick();
+
+    expect(store.transactions).toHaveLength(4);
+    expect(wrapper.text()).not.toContain('Import preview');
+
+    wrapper.unmount();
+  });
+
   it('appends imported rows to the existing statement and reports skipped rows', async () => {
     const { wrapper, store } = mountView();
     store.loadFromText('Date,Description,Amount,Category\n2026-01-01,Existing,10.00,Food');

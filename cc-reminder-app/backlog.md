@@ -11,25 +11,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 1. Improve CSV import compatibility and duplicate detection
-
-**Why:** The CSV parser currently expects fixed positional columns, strict `YYYY-MM-DD` dates, and numeric amounts. Real bank exports often use different headers, date formats, debit/credit columns, or duplicate rows.
-
-**Scope:**
-
-- Add an optional column-mapping step or header aliases for Date, Description, Amount, Category, and separate debit/credit columns.
-- Support common bank date formats while normalizing stored dates to local `YYYY-MM-DD`.
-- Detect likely duplicate transactions and surface warnings before the user commits an import.
-- Preserve existing strict validation, preview steps, append/replace behavior, parse-warning reporting, and round-trippable CSV export.
-- Add parser and view tests for mapped columns, date formats, debit/credit amounts, duplicates, and invalid rows.
-
-**Files:** `src/lib/csv.ts`, `src/budget-view.vue`, `src/stores/budget.ts`, `src/lib/date.ts`, `src/__tests__/`.
-
-**Done when:** common bank CSV exports can be imported without manual preprocessing, and likely duplicates are flagged before committing.
-
----
-
-## 2. Harden persisted-state recovery
+## 1. Harden persisted-state recovery
 
 **Why:** The custom `localStorage` deserializers call `JSON.parse` directly, so corrupted or partial stored JSON could throw during hydration. Storage can also be unavailable or full in some browser contexts.
 
@@ -46,7 +28,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 3. Align lint/formatting configuration and CI checks
+## 2. Align lint/formatting configuration and CI checks
 
 **Why:** CI runs `npx eslint .` and `format:check` but does not run oxlint, `npm run lint` modifies files, and `.prettierrc` / `.prettierrc.json` contain conflicting settings (with `.prettierrc` currently taking precedence).
 
@@ -63,7 +45,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 4. Add end-to-end smoke tests
+## 3. Add end-to-end smoke tests
 
 **Why:** Unit and component tests cover most logic, but there are no real-browser tests for tab navigation, dialogs, CSV upload/download, backup restore, or lazy chunk loading.
 
@@ -80,7 +62,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 5. Add transaction table sorting and large-statement handling
+## 4. Add transaction table sorting and large-statement handling
 
 **Why:** The breakdown table always follows CSV order, and large statements render every row at once, which can become difficult to review or slow to render.
 
@@ -97,7 +79,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 6. Make currency configurable
+## 5. Make currency configurable
 
 **Why:** `formatCurrency` is locale-aware but hard-codes USD, which limits use for non-US statements.
 
@@ -114,7 +96,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 7. Allow exporting the filtered CSV view
+## 6. Allow exporting the filtered CSV view
 
 **Why:** **Download CSV** always exports the full statement, which keeps exports complete, but users may also want a file containing only the rows matching their active filters.
 
@@ -131,7 +113,7 @@ For every item, the baseline expectation is:
 
 ---
 
-## 8. Add bulk action mode for reminders
+## 7. Add bulk action mode for reminders
 
 **Why:** Managing repeating bills one reminder at a time is slow. Users need a way to select several reminders and delete, complete, snooze, or duplicate them together.
 
@@ -154,6 +136,7 @@ For every item, the baseline expectation is:
 
 These were discussed earlier and are already implemented:
 
+- CSV import now maps common header aliases and reordered columns, supports separate Debit/Credit columns (normalized to positive spending and negative income/refund amounts), accepts common numeric and month-name date formats normalized to local `YYYY-MM-DD`, and flags likely duplicate transactions within the file or against the current statement in the preview before commit while preserving strict row validation, preview steps, append/replace behavior, parse warnings, and round-trippable export.
 - Deleting a reminder from upcoming, overdue, or completed lists now requires confirmation in a dialog that identifies the reminder. Cancelling preserves it and restores focus to the delete button, while confirming removes only that reminder.
 - Loading sample data now asks for confirmation before replacing a non-empty statement, stays immediate when the statement is empty, shows a success status with the loaded transaction count, and resets filters, parse warnings, and transient errors.
 - Added recurring reminders (weekly or monthly), a Duplicate action for one-off copies, and a custom snooze date dialog. Completing a recurring reminder creates the next open occurrence one calendar period after its due date with a new ID and reset notification marker (month-end dates clamp to the last day of the target month). Older persisted reminders and version 1 backups normalize missing or invalid recurrence fields to `none`, and new exports include the field.
